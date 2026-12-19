@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>API Quality Report — run_1c00e49d64</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#f8fafc; color:#0f172a; margin:0; padding:32px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 8px; font-size:24px; }
+  .sub { color:#475569; margin-bottom:24px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:28px; }
+  .kpi { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; }
+  .kpi .lbl { font-size:12px; color:#64748b; text-transform:uppercase; }
+  .kpi .val { font-size:24px; font-weight:700; margin-top:4px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:20px; margin-bottom:16px; }
+  .card-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:15px; margin-bottom:8px; }
+  .badge { color:#fff; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .badge-outline { border:1px solid #cbd5e1; color:#334155; padding:2px 8px; border-radius:999px; font-size:11px; }
+  .meta { color:#475569; font-size:13px; margin-bottom:12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  h4 { font-size:12px; text-transform:uppercase; color:#64748b; margin:10px 0 4px; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; overflow:auto; font-size:12px; max-height:240px; }
+  code { background:#f1f5f9; padding:2px 6px; border-radius:4px; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI API Quality &amp; Performance Engineering Report</h1>
+  <div class="sub">Run <code>run_1c00e49d64</code> &middot; Target <code>http://127.0.0.1:8210</code> &middot; Provider <code>deterministic</code> &middot; Mode <code>exploratory</code></div>
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Confirmed Defects</div><div class="val" style="color:#dc2626">21</div></div>
+    <div class="kpi"><div class="lbl">Endpoint Coverage</div><div class="val">91.3%</div></div>
+    <div class="kpi"><div class="lbl">Check Pass Rate</div><div class="val">83.2%</div></div>
+    <div class="kpi"><div class="lbl">Execution / AI Cost</div><div class="val">6.07s / $0.0000</div></div>
+  </div>
+  <h2>Defect Findings (21)</h2>
+  
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-F6CB923B</strong> — Performance SLO Breach Under Controlled Load on GET /api/v1/routes
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/routes</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>9612d9775aca0584786982d9db10ca97</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Controlled concurrent P95 latency &lt;= 150.0ms (4 concurrent requests)</p></div>
+                <div><h4>Actual Result</h4><p>P95=903.0ms (latencies=[76.2, 336.3, 592.7, 903.0])</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Endpoint latency degrades sharply under controlled concurrent load, breaching P95 SLO thresholds.</p>
+              <h4>Suggested Investigation</h4><p>Profile lock contention, database connection pooling, and N+1 queries using OpenTelemetry spans and k6 load tests.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/routes with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;controlled_load_p95_slo&#x27;.</li><li>Confirm actual behavior (P95=903.0ms (latencies=[76.2, 336.3, 592.7, 903.0])) violates expected contract (Controlled concurrent P95 latency &lt;= 150.0ms (4 concurrent requests)).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Severe latency degradation under 4-VU concurrent burst: P95=903.0ms &gt; 150.0ms</li><li>OpenTelemetry trace_id: 9612d9775aca0584786982d9db10ca97</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/routes&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-9612d9775aca0584786982d9db10ca97-216140fad9deea87-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 592.71,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;401&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;9612d9775aca0584786982d9db10ca97&quot;
+  },
+  &quot;body&quot;: {
+    &quot;routes&quot;: [
+      {
+        &quot;route_id&quot;: &quot;RT-NE-01&quot;,
+        &quot;hub_code&quot;: &quot;HUB-NYC&quot;,
+        &quot;stops&quot;: [
+          &quot;Newark&quot;,
+          &quot;Jersey City&quot;,
+          &quot;Manhattan&quot;
+        ],
+        &quot;distance_km&quot;: 42.5,
+        &quot;eta_minutes&quot;: 95
+      },
+      {
+        &quot;route_id&quot;: &quot;RT-MW-01&quot;,
+        &quot;hub_code&quot;: &quot;HUB-CHI&quot;,
+        &quot;stops&quot;: [
+          &quot;Chicago&quot;,
+          &quot;Evanston&quot;,
+          &quot;Skokie&quot;
+        ],
+        &quot;distance_km&quot;: 38.0,
+        &quot;eta_minutes&quot;: 80
+      },
+      {
+        &quot;route_id&quot;: &quot;RT-WC-01&quot;,
+        &quot;hub_code&quot;: &quot;HUB-LAX&quot;,
+        &quot;stops&quot;: [
+          &quot;Los Angeles&quot;,
+          &quot;Santa Monica&quot;,
+          &quot;Pasadena&quot;
+        ],
+        &quot;distance_km&quot;: 54.2,
+        &quot;eta_minutes&quot;: 115
+      }
+    ],
+    &quot;total&quot;: 3
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-34C07661</strong> — Response Contract Violates OpenAPI Schema on GET /api/v1/tracking/{tracking_number}
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/tracking/{tracking_number}</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>adf003021836b568f513073612864b56</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Response conforms strictly to declared OpenAPI response schema</p></div>
+                <div><h4>Actual Result</h4><p>Schema violations (2): &lt;root&gt;: &#x27;current_hub&#x27; is a required property; weight_kg: &#x27;4.5&#x27; is not of type &#x27;number&#x27;</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Response payload violates published OpenAPI schema types or omits required fields, breaking typed SDKs and client deserializers.</p>
+              <h4>Suggested Investigation</h4><p>Validate response models against OpenAPI schema contracts in CI (Schemathesis) and avoid unvalidated raw JSON responses.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;response_schema_contract&#x27;.</li><li>Confirm actual behavior (Schema violations (2): &lt;root&gt;: &#x27;current_hub&#x27; is a required property; weight_kg: &#x27;4.5&#x27; is not of type &#x27;number&#x27;) violates expected contract (Response conforms strictly to declared OpenAPI response schema).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>&lt;root&gt;: &#x27;current_hub&#x27; is a required property; weight_kg: &#x27;4.5&#x27; is not of type &#x27;number&#x27;</li><li>OpenTelemetry trace_id: adf003021836b568f513073612864b56</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/tracking/SR10000001&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-adf003021836b568f513073612864b56-df9fff4121bf531c-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.09,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;376&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;adf003021836b568f513073612864b56&quot;
+  },
+  &quot;body&quot;: {
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;weight_kg&quot;: &quot;4.5&quot;,
+    &quot;picked_up_at&quot;: &quot;2026-12-18T13:00:00Z&quot;,
+    &quot;estimated_delivery_at&quot;: &quot;2026-12-18T08:00:00&quot;,
+    &quot;delivered_at&quot;: &quot;2026-12-18T11:00:00&quot;,
+    &quot;events&quot;: [
+      {
+        &quot;status&quot;: &quot;CREATED&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T12:00:00Z&quot;
+      },
+      {
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      }
+    ]
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-4845D10D</strong> — UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/tracking/{tracking_number}</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>adf003021836b568f513073612864b56</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>All ISO-8601 timestamp fields include explicit UTC/timezone designator (e.g., &#x27;Z&#x27;)</p></div>
+                <div><h4>Actual Result</h4><p>Timezone-naive timestamp fields: estimated_delivery_at=2026-12-18T08:00:00, delivered_at=2026-12-18T11:00:00</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.</p>
+              <h4>Suggested Investigation</h4><p>Standardize all API datetime serialization to timezone-aware UTC ISO-8601 (&#x27;Z&#x27;) and enforce chronological invariants in unit tests.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;timestamp_utc_timezone_format&#x27;.</li><li>Confirm actual behavior (Timezone-naive timestamp fields: estimated_delivery_at=2026-12-18T08:00:00, delivered_at=2026-12-18T11:00:00) violates expected contract (All ISO-8601 timestamp fields include explicit UTC/timezone designator (e.g., &#x27;Z&#x27;)).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Naive local timestamps create UTC vs local timezone drift across distributed clients.</li><li>OpenTelemetry trace_id: adf003021836b568f513073612864b56</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/tracking/SR10000001&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-adf003021836b568f513073612864b56-df9fff4121bf531c-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.09,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;376&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;adf003021836b568f513073612864b56&quot;
+  },
+  &quot;body&quot;: {
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;weight_kg&quot;: &quot;4.5&quot;,
+    &quot;picked_up_at&quot;: &quot;2026-12-18T13:00:00Z&quot;,
+    &quot;estimated_delivery_at&quot;: &quot;2026-12-18T08:00:00&quot;,
+    &quot;delivered_at&quot;: &quot;2026-12-18T11:00:00&quot;,
+    &quot;events&quot;: [
+      {
+        &quot;status&quot;: &quot;CREATED&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T12:00:00Z&quot;
+      },
+      {
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      }
+    ]
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-8239BD48</strong> — UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/tracking/{tracking_number}</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>adf003021836b568f513073612864b56</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>estimated_delivery_at &gt;= picked_up_at</p></div>
+                <div><h4>Actual Result</h4><p>picked_up_at=2026-12-18T13:00:00Z, estimated_delivery_at=2026-12-18T08:00:00</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.</p>
+              <h4>Suggested Investigation</h4><p>Standardize all API datetime serialization to timezone-aware UTC ISO-8601 (&#x27;Z&#x27;) and enforce chronological invariants in unit tests.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;timestamp_order_estimated_delivery_at&#x27;.</li><li>Confirm actual behavior (picked_up_at=2026-12-18T13:00:00Z, estimated_delivery_at=2026-12-18T08:00:00) violates expected contract (estimated_delivery_at &gt;= picked_up_at).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Chronological inversion detected: estimated_delivery_at precedes picked_up_at.</li><li>OpenTelemetry trace_id: adf003021836b568f513073612864b56</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/tracking/SR10000001&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-adf003021836b568f513073612864b56-df9fff4121bf531c-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.09,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;376&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;adf003021836b568f513073612864b56&quot;
+  },
+  &quot;body&quot;: {
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;weight_kg&quot;: &quot;4.5&quot;,
+    &quot;picked_up_at&quot;: &quot;2026-12-18T13:00:00Z&quot;,
+    &quot;estimated_delivery_at&quot;: &quot;2026-12-18T08:00:00&quot;,
+    &quot;delivered_at&quot;: &quot;2026-12-18T11:00:00&quot;,
+    &quot;events&quot;: [
+      {
+        &quot;status&quot;: &quot;CREATED&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T12:00:00Z&quot;
+      },
+      {
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      }
+    ]
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-C127AC98</strong> — UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/tracking/{tracking_number}</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>adf003021836b568f513073612864b56</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>delivered_at &gt;= picked_up_at</p></div>
+                <div><h4>Actual Result</h4><p>picked_up_at=2026-12-18T13:00:00Z, delivered_at=2026-12-18T11:00:00</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.</p>
+              <h4>Suggested Investigation</h4><p>Standardize all API datetime serialization to timezone-aware UTC ISO-8601 (&#x27;Z&#x27;) and enforce chronological invariants in unit tests.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;timestamp_order_delivered_at&#x27;.</li><li>Confirm actual behavior (picked_up_at=2026-12-18T13:00:00Z, delivered_at=2026-12-18T11:00:00) violates expected contract (delivered_at &gt;= picked_up_at).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Chronological inversion detected: delivered_at precedes picked_up_at.</li><li>OpenTelemetry trace_id: adf003021836b568f513073612864b56</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/tracking/SR10000001&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-adf003021836b568f513073612864b56-df9fff4121bf531c-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.09,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;376&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;adf003021836b568f513073612864b56&quot;
+  },
+  &quot;body&quot;: {
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;weight_kg&quot;: &quot;4.5&quot;,
+    &quot;picked_up_at&quot;: &quot;2026-12-18T13:00:00Z&quot;,
+    &quot;estimated_delivery_at&quot;: &quot;2026-12-18T08:00:00&quot;,
+    &quot;delivered_at&quot;: &quot;2026-12-18T11:00:00&quot;,
+    &quot;events&quot;: [
+      {
+        &quot;status&quot;: &quot;CREATED&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T12:00:00Z&quot;
+      },
+      {
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;hub&quot;: &quot;HUB-NYC&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      }
+    ]
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-3E41BA6C</strong> — Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/shipments/{shipment_id}/pod
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments/{shipment_id}/pod</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>74a30e27ae004c35367f83818be2f861</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP 2xx must not mask failed downstream service/database spans</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 201 returned while OTel trace 74a30e27ae004c35367f83818be2f861 recorded ERROR spans: db.pod.insert (Write-behind cache dropped POD commit)</p></div>
+              </div>
+              <h4>Business Impact</h4><p>API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.</p>
+              <h4>Suggested Investigation</h4><p>Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments/SHP-1001/pod with the sanitized request payload.</li><li>Observe HTTP 201 response and evaluate &#x27;otel_downstream_trace_health&#x27;.</li><li>Confirm actual behavior (HTTP 201 returned while OTel trace 74a30e27ae004c35367f83818be2f861 recorded ERROR spans: db.pod.insert (Write-behind cache dropped POD commit)) violates expected contract (HTTP 2xx must not mask failed downstream service/database spans).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Silent downstream failure correlated via OpenTelemetry trace 74a30e27ae004c35367f83818be2f861: db.pod.insert (Write-behind cache dropped POD commit)</li><li>OpenTelemetry trace_id: 74a30e27ae004c35367f83818be2f861</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments/SHP-1001/pod&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-74a30e27ae004c35367f83818be2f861-6a2883d32461b7ac-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;recipient_signature&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;signed_by&quot;: &quot;Synthetic QA User&quot;,
+    &quot;latitude&quot;: 40.72,
+    &quot;longitude&quot;: -74.01
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 201,
+  &quot;latency_ms&quot;: 10.12,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;205&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;74a30e27ae004c35367f83818be2f861&quot;
+  },
+  &quot;body&quot;: {
+    &quot;pod_id&quot;: &quot;POD-CCF921D6&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;recipient_signature&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;signed_by&quot;: &quot;Synthetic QA User&quot;,
+    &quot;latitude&quot;: 40.72,
+    &quot;longitude&quot;: -74.01,
+    &quot;captured_at&quot;: &quot;2026-12-19T22:14:01Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-3105BAA3</strong> — Validation Failure (http_status_code) on POST /api/v2/international/customs
+              </div>
+              <div class="meta">
+                <code>POST /api/v2/international/customs</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>0280ccbaa5ea1f850ea26a03066858fc</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP status in [201]</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 200</p></div>
+              </div>
+              <h4>Business Impact</h4><p>API contract or invariant failure on POST /api/v2/international/customs degrades client reliability and data integrity.</p>
+              <h4>Suggested Investigation</h4><p>Reproduce POST /api/v2/international/customs with the captured sanitized payload and inspect server handler validation and serialization.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v2/international/customs with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 200) violates expected contract (HTTP status in [201]).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [201], received 200 on POST /api/v2/international/customs</li><li>OpenTelemetry trace_id: 0280ccbaa5ea1f850ea26a03066858fc</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v2/international/customs&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-0280ccbaa5ea1f850ea26a03066858fc-d12b46f284c474fd-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;hs_code&quot;: &quot;847130&quot;,
+    &quot;declared_value_cents&quot;: 100,
+    &quot;destination_country&quot;: &quot;GB&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 14.43,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;162&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;0280ccbaa5ea1f850ea26a03066858fc&quot;
+  },
+  &quot;body&quot;: {
+    &quot;clearance_id&quot;: &quot;CUS-C57B1C31&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;hs_code&quot;: &quot;847130&quot;,
+    &quot;declared_value&quot;: 1.0,
+    &quot;duty_amount&quot;: 0.12,
+    &quot;currency&quot;: &quot;usd&quot;,
+    &quot;clearance_status&quot;: &quot;APPROVED&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-6261AC33</strong> — Billing Quote Line-Item Calculation Mismatch on POST /api/v1/billing/quote
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/billing/quote</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>a69146253b0a6f909f09c574408ed431</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>total_cents == sum(base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306)) == 4131</p></div>
+                <div><h4>Actual Result</h4><p>total_cents == 6450</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Incorrect financial total calculations lead to direct revenue leakage or customer overbilling disputes.</p>
+              <h4>Suggested Investigation</h4><p>Reconcile total_cents deterministically as the exact integer sum of all minor-unit line items and add property-based billing tests.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/billing/quote with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;billing_line_item_arithmetic&#x27;.</li><li>Confirm actual behavior (total_cents == 6450) violates expected contract (total_cents == sum(base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306)) == 4131).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Billing mismatch of 2319 cents (base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306) = 4131, got 6450)</li><li>OpenTelemetry trace_id: a69146253b0a6f909f09c574408ed431</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/billing/quote&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-a69146253b0a6f909f09c574408ed431-e2f10360be46e1fd-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;weight_kg&quot;: 10.5,
+    &quot;origin_country&quot;: &quot;US&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;service_level&quot;: &quot;STANDARD&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 9.59,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:14:00 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;151&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;a69146253b0a6f909f09c574408ed431&quot;
+  },
+  &quot;body&quot;: {
+    &quot;currency&quot;: &quot;USD&quot;,
+    &quot;base_rate_cents&quot;: 1200,
+    &quot;weight_surcharge_cents&quot;: 2625,
+    &quot;international_surcharge_cents&quot;: 0,
+    &quot;fuel_surcharge_cents&quot;: 306,
+    &quot;total_cents&quot;: 6450
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-614BAFB1</strong> — Gateway Migration Response Parity Mismatch on POST /api/v2/international/customs
+              </div>
+              <div class="meta">
+                <code>POST /api/v2/international/customs</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>b2ecc03e727b6f15651e649ab94e5046</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>v2 route /api/v2/international/customs matches v1 /api/v1/international/customs status code, keys, and normalized values</p></div>
+                <div><h4>Actual Result</h4><p>status_code: v1=201 vs v2=200; missing_in_v2=[&#x27;customs_duty_cents&#x27;, &#x27;declared_value_cents&#x27;], extra_in_v2=[&#x27;declared_value&#x27;, &#x27;duty_amount&#x27;]; field &#x27;clearance_status&#x27;: v1=&#x27;CLEARED&#x27; vs v2=&#x27;APPROVED&#x27;; field &#x27;currency&#x27;: v1=&#x27;USD&#x27; vs v2=&#x27;usd&#x27;</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Gateway or v2 migration alters field names, status codes, or numeric precision, breaking existing API consumers.</p>
+              <h4>Suggested Investigation</h4><p>Run oasdiff breaking-change checks in CI and preserve legacy field aliases/status codes behind a compatibility adapter.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v2/international/customs with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;gateway_v1_v2_response_parity&#x27;.</li><li>Confirm actual behavior (status_code: v1=201 vs v2=200; missing_in_v2=[&#x27;customs_duty_cents&#x27;, &#x27;declared_value_cents&#x27;], extra_in_v2=[&#x27;declared_value&#x27;, &#x27;duty_amount&#x27;]; field &#x27;clearance_status&#x27;: v1=&#x27;CLEARED&#x27; vs v2=&#x27;APPROVED&#x27;; field &#x27;currency&#x27;: v1=&#x27;USD&#x27; vs v2=&#x27;usd&#x27;) violates expected contract (v2 route /api/v2/international/customs matches v1 /api/v1/international/customs status code, keys, and normalized values).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>status_code: v1=201 vs v2=200; missing_in_v2=[&#x27;customs_duty_cents&#x27;, &#x27;declared_value_cents&#x27;], extra_in_v2=[&#x27;declared_value&#x27;, &#x27;duty_amount&#x27;]; field &#x27;clearance_status&#x27;: v1=&#x27;CLEARED&#x27; vs v2=&#x27;APPROVED&#x27;; field &#x27;currency&#x27;: v1=&#x27;USD&#x27; vs v2=&#x27;usd&#x27;</li><li>OpenTelemetry trace_id: b2ecc03e727b6f15651e649ab94e5046</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v2/international/customs&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-b2ecc03e727b6f15651e649ab94e5046-71d5f6c7bd90c449-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;hs_code&quot;: &quot;847130&quot;,
+    &quot;declared_value_cents&quot;: 100,
+    &quot;destination_country&quot;: &quot;GB&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 10.4,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;162&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;b2ecc03e727b6f15651e649ab94e5046&quot;
+  },
+  &quot;body&quot;: {
+    &quot;clearance_id&quot;: &quot;CUS-12B1C0F4&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;hs_code&quot;: &quot;847130&quot;,
+    &quot;declared_value&quot;: 1.0,
+    &quot;duty_amount&quot;: 0.12,
+    &quot;currency&quot;: &quot;usd&quot;,
+    &quot;clearance_status&quot;: &quot;APPROVED&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-CB780C3A</strong> — Geofencing Boundary Check False Positive on POST /api/v1/geofences/check
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/geofences/check</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>f3ac97139c29ffce12226e9b8d7220aa</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>inside_zone == (distance_km 3935.746 &lt;= radius_km 25.0) == False</p></div>
+                <div><h4>Actual Result</h4><p>inside_zone == True</p></div>
+              </div>
+              <h4>Business Impact</h4><p>False-positive geofence matches trigger premature arrival alerts and invalidate automated dispatch routing.</p>
+              <h4>Suggested Investigation</h4><p>Verify Haversine/polygon containment math across negative longitudes and boundary radii without sign/absolute-value shortcuts.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/geofences/check with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;geofence_boundary_invariant&#x27;.</li><li>Confirm actual behavior (inside_zone == True) violates expected contract (inside_zone == (distance_km 3935.746 &lt;= radius_km 25.0) == False).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Geofence boundary violation: point at 3935.746km vs radius 25.0km returned inside_zone=True</li><li>OpenTelemetry trace_id: f3ac97139c29ffce12226e9b8d7220aa</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/geofences/check&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-f3ac97139c29ffce12226e9b8d7220aa-9e5a1482ea624b4d-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;hub_code&quot;: &quot;HUB-NYC&quot;,
+    &quot;latitude&quot;: 34.0522,
+    &quot;longitude&quot;: -118.2437
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 9.28,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;81&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;f3ac97139c29ffce12226e9b8d7220aa&quot;
+  },
+  &quot;body&quot;: {
+    &quot;hub_code&quot;: &quot;HUB-NYC&quot;,
+    &quot;distance_km&quot;: 3935.746,
+    &quot;radius_km&quot;: 25.0,
+    &quot;inside_zone&quot;: true
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-A7EB2CC1</strong> — API Version Header Backward Incompatibility on GET /api/v1/shipments
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/shipments</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>9c802039a132dcdf96db5c6032ae3db3</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP status in [200]</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 500</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Legacy API version headers trigger unhandled server errors instead of backward-compatible serialization.</p>
+              <h4>Suggested Investigation</h4><p>Add versioned response serializers and contract tests covering all supported X-API-Version headers.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/shipments with the sanitized request payload.</li><li>Observe HTTP 500 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 500) violates expected contract (HTTP status in [200]).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [200], received 500 on GET /api/v1/shipments</li><li>OpenTelemetry trace_id: 9c802039a132dcdf96db5c6032ae3db3</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;X-API-Version&quot;: &quot;2025-01&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-9c802039a132dcdf96db5c6032ae3db3-cee0d84a51b1d445-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 500,
+  &quot;latency_ms&quot;: 8.37,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;72&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;9c802039a132dcdf96db5c6032ae3db3&quot;
+  },
+  &quot;body&quot;: {
+    &quot;detail&quot;: &quot;KeyError: legacy serializer &#x27;v2025_shipment_schema&#x27; missing&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#d97706">MEDIUM</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-567CC2D1</strong> — Incorrect Pagination Offset / Sorting Order on GET /api/v1/shipments
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/shipments</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>c85d6abb4fab1d4981572ba9c827782d</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Non-overlapping pages, total_pages=13, sorted weight_kg desc</p></div>
+                <div><h4>Actual Result</h4><p>total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs [&#x27;SHP-1001&#x27;, &#x27;SHP-1002&#x27;]; items not sorted by weight_kg desc: [4.5, 12.0]</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Broken pagination offsets, duplicate items across pages, or ignored sort orders corrupt list views and batch integrations.</p>
+              <h4>Suggested Investigation</h4><p>Apply deterministic SQL/in-memory ORDER BY before slicing OFFSET/LIMIT and compute total_pages = ceil(total / limit).</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/shipments with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;pagination_and_sorting_contract&#x27;.</li><li>Confirm actual behavior (total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs [&#x27;SHP-1001&#x27;, &#x27;SHP-1002&#x27;]; items not sorted by weight_kg desc: [4.5, 12.0]) violates expected contract (Non-overlapping pages, total_pages=13, sorted weight_kg desc).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs [&#x27;SHP-1001&#x27;, &#x27;SHP-1002&#x27;]; items not sorted by weight_kg desc: [4.5, 12.0]</li><li>OpenTelemetry trace_id: c85d6abb4fab1d4981572ba9c827782d</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-c85d6abb4fab1d4981572ba9c827782d-ccd5723ce2e3bd91-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.39,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;1132&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;c85d6abb4fab1d4981572ba9c827782d&quot;
+  },
+  &quot;body&quot;: {
+    &quot;items&quot;: [
+      {
+        &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+        &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+        &quot;tenant_id&quot;: &quot;acme&quot;,
+        &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+        &quot;recipient_name&quot;: &quot;Alice Mercer&quot;,
+        &quot;origin_city&quot;: &quot;Newark&quot;,
+        &quot;destination_city&quot;: &quot;Boston&quot;,
+        &quot;destination_country&quot;: &quot;US&quot;,
+        &quot;destination_postal_code&quot;: &quot;02110&quot;,
+        &quot;weight_kg&quot;: 4.5,
+        &quot;service_level&quot;: &quot;STANDARD&quot;,
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;driver_id&quot;: &quot;DRV-101&quot;,
+        &quot;pod_recorded&quot;: true,
+        &quot;pod&quot;: {
+          &quot;pod_id&quot;: &quot;POD-1001&quot;,
+          &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+          &quot;recipient_signature&quot;: &quot;A.Mercer&quot;,
+          &quot;signed_by&quot;: &quot;Alice Mercer&quot;,
+          &quot;latitude&quot;: 42.3601,
+          &quot;longitude&quot;: -71.0589,
+          &quot;captured_at&quot;: &quot;2026-12-18T18:00:00Z&quot;
+        },
+        &quot;created_at&quot;: &quot;2026-12-18T12:00:00Z&quot;,
+        &quot;updated_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      },
+      {
+        &quot;shipment_id&quot;: &quot;SHP-1002&quot;,
+        &quot;tracking_number&quot;: &quot;SR10000002&quot;,
+        &quot;tenant_id&quot;: &quot;acme&quot;,
+        &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+        &quot;recipient_name&quot;: &quot;David Kim&quot;,
+        &quot;origin_city&quot;: &quot;Chicago&quot;,
+        &quot;destination_city&quot;: &quot;Detroit&quot;,
+        &quot;destination_country&quot;: &quot;US&quot;,
+        &quot;destination_postal_code&quot;: &quot;48201&quot;,
+        &quot;weight_kg&quot;: 12.0,
+        &quot;service_level&quot;: &quot;STANDARD&quot;,
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;driver_id&quot;: &quot;DRV-102&quot;,
+        &quot;pod_recorded&quot;: false,
+        &quot;pod&quot;: null,
+        &quot;created_at&quot;: &quot;2026-12-18T12:15:00Z&quot;,
+        &quot;updated_at&quot;: &quot;2026-12-18T14:00:00Z&quot;
+      }
+    ],
+    &quot;page&quot;: 1,
+    &quot;limit&quot;: 2,
+    &quot;total&quot;: 25,
+    &quot;total_pages&quot;: 25
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#d97706">MEDIUM</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-9FF5A08A</strong> — Query Parameter Filtering Ignored on GET /api/v1/shipments
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/shipments</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>1020aa0a7ae8969dd29da7a54e2c2820</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>All returned items satisfy status == &#x27;DELIVERED&#x27;</p></div>
+                <div><h4>Actual Result</h4><p>9/10 items violated filter ([&#x27;IN_TRANSIT&#x27;, &#x27;IN_TRANSIT&#x27;, &#x27;OUT_FOR_DELIVERY&#x27;, &#x27;PICKED_UP&#x27;, &#x27;CREATED&#x27;])</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Query filters fail to restrict returned records, leaking unrelated statuses into operator dashboards and automated jobs.</p>
+              <h4>Suggested Investigation</h4><p>Ensure query filter predicates are applied prior to pagination and covered by negative filter assertions.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/shipments with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;filtering_status&#x27;.</li><li>Confirm actual behavior (9/10 items violated filter ([&#x27;IN_TRANSIT&#x27;, &#x27;IN_TRANSIT&#x27;, &#x27;OUT_FOR_DELIVERY&#x27;, &#x27;PICKED_UP&#x27;, &#x27;CREATED&#x27;])) violates expected contract (All returned items satisfy status == &#x27;DELIVERED&#x27;).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Query filter status=DELIVERED returned unmatched items</li><li>OpenTelemetry trace_id: 1020aa0a7ae8969dd29da7a54e2c2820</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-1020aa0a7ae8969dd29da7a54e2c2820-b6b7663224ecc11e-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.99,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;4767&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;1020aa0a7ae8969dd29da7a54e2c2820&quot;
+  },
+  &quot;body&quot;: {
+    &quot;items&quot;: [
+      {
+        &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+        &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+        &quot;tenant_id&quot;: &quot;acme&quot;,
+        &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+        &quot;recipient_name&quot;: &quot;Alice Mercer&quot;,
+        &quot;origin_city&quot;: &quot;Newark&quot;,
+        &quot;destination_city&quot;: &quot;Boston&quot;,
+        &quot;destination_country&quot;: &quot;US&quot;,
+        &quot;destination_postal_code&quot;: &quot;02110&quot;,
+        &quot;weight_kg&quot;: 4.5,
+        &quot;service_level&quot;: &quot;STANDARD&quot;,
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;driver_id&quot;: &quot;DRV-101&quot;,
+        &quot;pod_recorded&quot;: true,
+        &quot;pod&quot;: {
+          &quot;pod_id&quot;: &quot;POD-1001&quot;,
+          &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+          &quot;recipient_signature&quot;: &quot;A.Mercer&quot;,
+          &quot;signed_by&quot;: &quot;Alice Mercer&quot;,
+          &quot;latitude&quot;: 42.3601,
+          &quot;longitude&quot;: -71.0589,
+          &quot;captured_at&quot;: &quot;2026-12-18T18:00:00Z&quot;
+        },
+        &quot;created_at&quot;: &quot;2026-12-18T12:00:00Z&quot;,
+        &quot;updated_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+      },
+      {
+        &quot;shipment_id&quot;: &quot;SHP-1002&quot;,
+        &quot;tracking_number&quot;: &quot;SR10000002&quot;,
+        &quot;tenant_id&quot;: &quot;acme&quot;,
+        &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+        &quot;recipient_name&quot;: &quot;David Kim&quot;,
+        &quot;origin_city&quot;: &quot;Chicago&quot;,
+        &quot;destination_city&quot;: &quot;Detroit&quot;,
+        &quot;destination_country&quot;: &quot;US&quot;,
+        &quot;destination_postal_code&quot;: &quot;48201&quot;,
+        &quot;weight_kg&quot;: 12.0,
+        &quot;service_level&quot;: &quot;STANDARD&quot;,
+        &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+        &quot;driver_id&quot;: &quot;DRV-102&quot;,
+        &quot;pod_recorded&quot;: false,
+        &quot;pod&quot;: null,
+        &quot;created_at&quot;: &quot;2026-12-18T12:15:00Z&quot;,
+        &quot;updated_at&quot;: &quot;2026-12-18T14:00:00Z&quot;
+      },
+      {
+        &quot;shipment_id&quot;: &quot;SHP-1003&quot;,
+        &quot;tracking_number&quot;: &quot;SR10000003&quot;,
+        &quot;tenant_id&quot;: &quot;globex&quot;,
+        &quot;sender_name&quot;: &quot;Globex Logistics West&quot;,
+        &quot;recipie</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-3DD9398B</strong> — Read-After-Write Data Persistence Failure on POST /api/v1/shipments/{shipment_id}/pod
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments/{shipment_id}/pod</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>c3ec134cb28b60aa20cca86d182b2394</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>After HTTP 201 on POST /api/v1/shipments/SHP-1002/pod, GET /api/v1/shipments/SHP-1002 reflects pod_recorded=True</p></div>
+                <div><h4>Actual Result</h4><p>pod_recorded=False</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Write endpoint reports 201 Created, but subsequent reads do not reflect the committed record, causing silent data loss.</p>
+              <h4>Suggested Investigation</h4><p>Audit write-behind/transaction commit paths and ensure read-after-write consistency before returning HTTP 2xx.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments/SHP-1002/pod with the sanitized request payload.</li><li>Observe HTTP 201 response and evaluate &#x27;read_after_write_data_persistence&#x27;.</li><li>Confirm actual behavior (pod_recorded=False) violates expected contract (After HTTP 201 on POST /api/v1/shipments/SHP-1002/pod, GET /api/v1/shipments/SHP-1002 reflects pod_recorded=True).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Write succeeded with HTTP 201 but follow-up GET did not persist pod_recorded=True</li><li>OpenTelemetry trace_id: c3ec134cb28b60aa20cca86d182b2394</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments/SHP-1002/pod&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-c3ec134cb28b60aa20cca86d182b2394-49ce6544d31a8427-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;recipient_signature&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;signed_by&quot;: &quot;Synthetic QA User&quot;,
+    &quot;latitude&quot;: 40.72,
+    &quot;longitude&quot;: -74.01
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 201,
+  &quot;latency_ms&quot;: 10.13,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;205&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;c3ec134cb28b60aa20cca86d182b2394&quot;
+  },
+  &quot;body&quot;: {
+    &quot;pod_id&quot;: &quot;POD-F972FDFB&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1002&quot;,
+    &quot;recipient_signature&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;signed_by&quot;: &quot;Synthetic QA User&quot;,
+    &quot;latitude&quot;: 40.72,
+    &quot;longitude&quot;: -74.01,
+    &quot;captured_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-E2B9812C</strong> — Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/notifications/dispatch
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/notifications/dispatch</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>a67b811334917c67b00b3cb335bb15f7</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>After HTTP 200 on POST /api/v1/notifications/dispatch, GET /api/v1/notifications reflects notification_id=&#x27;NTF-3E3234A0&#x27;</p></div>
+                <div><h4>Actual Result</h4><p>NTF-3E3234A0 in notifications list -&gt; False (count=0)</p></div>
+              </div>
+              <h4>Business Impact</h4><p>API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.</p>
+              <h4>Suggested Investigation</h4><p>Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/notifications/dispatch with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;read_after_write_downstream_consistency&#x27;.</li><li>Confirm actual behavior (NTF-3E3234A0 in notifications list -&gt; False (count=0)) violates expected contract (After HTTP 200 on POST /api/v1/notifications/dispatch, GET /api/v1/notifications reflects notification_id=&#x27;NTF-3E3234A0&#x27;).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Write succeeded with HTTP 200 but follow-up GET did not persist notification_id=&#x27;NTF-3E3234A0&#x27;</li><li>OpenTelemetry trace_id: a67b811334917c67b00b3cb335bb15f7</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/notifications/dispatch&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-a67b811334917c67b00b3cb335bb15f7-b6e14c5b0c9113ee-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;channel&quot;: &quot;EMAIL&quot;,
+    &quot;recipient&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;message&quot;: &quot;Automated synthetic API verification alert&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 10.16,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;229&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;a67b811334917c67b00b3cb335bb15f7&quot;
+  },
+  &quot;body&quot;: {
+    &quot;notification_id&quot;: &quot;NTF-3E3234A0&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;channel&quot;: &quot;EMAIL&quot;,
+    &quot;recipient&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;message&quot;: &quot;Automated synthetic API verification alert&quot;,
+    &quot;status&quot;: &quot;QUEUED&quot;,
+    &quot;dispatched_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-2634C352</strong> — Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/notifications/dispatch
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/notifications/dispatch</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>a67b811334917c67b00b3cb335bb15f7</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP 2xx must not mask failed downstream service/database spans</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 200 returned while OTel trace a67b811334917c67b00b3cb335bb15f7 recorded ERROR spans: downstream.notification_store.write (Notification broker timeout: record dropped)</p></div>
+              </div>
+              <h4>Business Impact</h4><p>API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.</p>
+              <h4>Suggested Investigation</h4><p>Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/notifications/dispatch with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;otel_downstream_trace_health&#x27;.</li><li>Confirm actual behavior (HTTP 200 returned while OTel trace a67b811334917c67b00b3cb335bb15f7 recorded ERROR spans: downstream.notification_store.write (Notification broker timeout: record dropped)) violates expected contract (HTTP 2xx must not mask failed downstream service/database spans).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Silent downstream failure correlated via OpenTelemetry trace a67b811334917c67b00b3cb335bb15f7: downstream.notification_store.write (Notification broker timeout: record dropped)</li><li>OpenTelemetry trace_id: a67b811334917c67b00b3cb335bb15f7</li><li>Silent downstream failure correlated via OpenTelemetry trace ee51d84930f8000feab59c692733331e: downstream.notification_store.write (Notification broker timeout: record dropped)</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/notifications/dispatch&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-a67b811334917c67b00b3cb335bb15f7-b6e14c5b0c9113ee-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;channel&quot;: &quot;EMAIL&quot;,
+    &quot;recipient&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;message&quot;: &quot;Automated synthetic API verification alert&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 10.16,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;229&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;a67b811334917c67b00b3cb335bb15f7&quot;
+  },
+  &quot;body&quot;: {
+    &quot;notification_id&quot;: &quot;NTF-3E3234A0&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;channel&quot;: &quot;EMAIL&quot;,
+    &quot;recipient&quot;: &quot;qa.synthetic@example.test&quot;,
+    &quot;message&quot;: &quot;Automated synthetic API verification alert&quot;,
+    &quot;status&quot;: &quot;QUEUED&quot;,
+    &quot;dispatched_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-45014166</strong> — Duplicate Resource Created on Identical Idempotency-Key on POST /api/v1/shipments
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>7cf81fd39bd9838fced8152a37640b7d</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Repeated POST with identical Idempotency-Key returns same shipment_id (SHP-81BB599A)</p></div>
+                <div><h4>Actual Result</h4><p>First=SHP-81BB599A, Second=SHP-34A19498</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Retried client requests create duplicate shipments and duplicate customer charges.</p>
+              <h4>Suggested Investigation</h4><p>Persist Idempotency-Key hashes scoped by tenant with unique constraints and return the original resource on replays.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments with the sanitized request payload.</li><li>Observe HTTP 201 response and evaluate &#x27;idempotency_key_deduplication&#x27;.</li><li>Confirm actual behavior (First=SHP-81BB599A, Second=SHP-34A19498) violates expected contract (Repeated POST with identical Idempotency-Key returns same shipment_id (SHP-81BB599A)).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Duplicate resource created despite identical Idempotency-Key (SHP-81BB599A vs SHP-34A19498)</li><li>OpenTelemetry trace_id: 7cf81fd39bd9838fced8152a37640b7d</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Idempotency-Key&quot;: &quot;idem-2fb06ed8e6&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-7cf81fd39bd9838fced8152a37640b7d-8567153703e0127f-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;sender_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;recipient_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Newark&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;10001&quot;,
+    &quot;weight_kg&quot;: 10.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 201,
+  &quot;latency_ms&quot;: 10.36,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;453&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;7cf81fd39bd9838fced8152a37640b7d&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-34A19498&quot;,
+    &quot;tracking_number&quot;: &quot;SR42444872&quot;,
+    &quot;tenant_id&quot;: &quot;swiftroute&quot;,
+    &quot;sender_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;recipient_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Newark&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;10001&quot;,
+    &quot;weight_kg&quot;: 10.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;,
+    &quot;status&quot;: &quot;CREATED&quot;,
+    &quot;driver_id&quot;: null,
+    &quot;pod_recorded&quot;: false,
+    &quot;pod&quot;: null,
+    &quot;created_at&quot;: &quot;2026-12-19T22:13:59Z&quot;,
+    &quot;updated_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-41FE2498</strong> — Invalid Delivery State Transition Accepted on POST /api/v1/shipments/{shipment_id}/status
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments/{shipment_id}/status</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>0416cbf52d6a22fd8d5dacb679c75a86</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Illegal status transition from terminal DELIVERED -&gt; IN_TRANSIT rejected with HTTP 409/422</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 200</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Illegal lifecycle state transitions corrupt operational workflows, allowing skipped delivery stages or reopened completed records.</p>
+              <h4>Suggested Investigation</h4><p>Enforce an explicit finite-state machine transition table on the status update handler and return HTTP 409 Conflict on disallowed jumps.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments/SHP-1001/status with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 200) violates expected contract (Illegal status transition from terminal DELIVERED -&gt; IN_TRANSIT rejected with HTTP 409/422).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [400, 409, 422], received 200 on POST /api/v1/shipments/SHP-1001/status</li><li>OpenTelemetry trace_id: 0416cbf52d6a22fd8d5dacb679c75a86</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments/SHP-1001/status&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-0416cbf52d6a22fd8d5dacb679c75a86-957ab7db6c5f80f6-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;new_status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;hub_code&quot;: &quot;HUB-NYC&quot;,
+    &quot;notes&quot;: &quot;Illegal reversal probe&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 10.23,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;625&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;0416cbf52d6a22fd8d5dacb679c75a86&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;tenant_id&quot;: &quot;acme&quot;,
+    &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+    &quot;recipient_name&quot;: &quot;Alice Mercer&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Boston&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;02110&quot;,
+    &quot;weight_kg&quot;: 4.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;,
+    &quot;status&quot;: &quot;IN_TRANSIT&quot;,
+    &quot;driver_id&quot;: &quot;DRV-101&quot;,
+    &quot;pod_recorded&quot;: true,
+    &quot;pod&quot;: {
+      &quot;pod_id&quot;: &quot;POD-1001&quot;,
+      &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+      &quot;recipient_signature&quot;: &quot;A.Mercer&quot;,
+      &quot;signed_by&quot;: &quot;Alice Mercer&quot;,
+      &quot;latitude&quot;: 42.3601,
+      &quot;longitude&quot;: -71.0589,
+      &quot;captured_at&quot;: &quot;2026-12-18T18:00:00Z&quot;
+    },
+    &quot;created_at&quot;: &quot;2026-12-18T12:00:00Z&quot;,
+    &quot;updated_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#ea580c">HIGH</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-89A978E5</strong> — Invalid Domain Payload Accepted on POST /api/v1/shipments
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>4f80a7c023d0c739a787f0da2f009b2d</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP status in [400, 422]</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 201</p></div>
+              </div>
+              <h4>Business Impact</h4><p>API accepts invalid domain values (e.g., negative weights or blank postal codes), corrupting downstream billing and fulfillment.</p>
+              <h4>Suggested Investigation</h4><p>Enforce strict Pydantic/JSON Schema bounds (gt=0, min_length&gt;=1) and return HTTP 422 with field-level validation errors.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments with the sanitized request payload.</li><li>Observe HTTP 201 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 201) violates expected contract (HTTP status in [400, 422]).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [400, 422], received 201 on POST /api/v1/shipments</li><li>OpenTelemetry trace_id: 4f80a7c023d0c739a787f0da2f009b2d</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-4f80a7c023d0c739a787f0da2f009b2d-2c6a021c808b456d-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;sender_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;recipient_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Newark&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;&quot;,
+    &quot;weight_kg&quot;: -12.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 201,
+  &quot;latency_ms&quot;: 9.44,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:59 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;449&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;4f80a7c023d0c739a787f0da2f009b2d&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-D40C731B&quot;,
+    &quot;tracking_number&quot;: &quot;SR46800409&quot;,
+    &quot;tenant_id&quot;: &quot;swiftroute&quot;,
+    &quot;sender_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;recipient_name&quot;: &quot;Synthetic QA User&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Newark&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;&quot;,
+    &quot;weight_kg&quot;: -12.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;,
+    &quot;status&quot;: &quot;CREATED&quot;,
+    &quot;driver_id&quot;: null,
+    &quot;pod_recorded&quot;: false,
+    &quot;pod&quot;: null,
+    &quot;created_at&quot;: &quot;2026-12-19T22:13:59Z&quot;,
+    &quot;updated_at&quot;: &quot;2026-12-19T22:13:59Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-E1631803</strong> — Missing Authorization Enforcement (BOLA / BFLA) on GET /api/v1/billing/invoices/{shipment_id}
+              </div>
+              <div class="meta">
+                <code>GET /api/v1/billing/invoices/{shipment_id}</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>30b288383a44dce625b22ca62a59b646</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>Cross-tenant access by role &#x27;customer_a&#x27; (tenant=&#x27;acme&#x27;) to resource &#x27;SHP-1003&#x27; denied with HTTP 403/404</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 200</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Broken object-level or function-level authorization (OWASP API1/API5) exposes cross-tenant data and privileged actions to unauthorized users.</p>
+              <h4>Suggested Investigation</h4><p>Enforce tenant ownership checks on object lookups and strict RBAC role guards on privileged mutation endpoints.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send GET /api/v1/billing/invoices/SHP-1003 with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 200) violates expected contract (Cross-tenant access by role &#x27;customer_a&#x27; (tenant=&#x27;acme&#x27;) to resource &#x27;SHP-1003&#x27; denied with HTTP 403/404).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [403, 404], received 200 on GET /api/v1/billing/invoices/SHP-1003</li><li>OpenTelemetry trace_id: 30b288383a44dce625b22ca62a59b646</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;GET&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/billing/invoices/SHP-1003&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-30b288383a44dce625b22ca62a59b646-a483c586abce0893-01&quot;
+  },
+  &quot;body&quot;: null
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 8.33,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;108&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;30b288383a44dce625b22ca62a59b646&quot;
+  },
+  &quot;body&quot;: {
+    &quot;invoice_id&quot;: &quot;INV-SHP-1003&quot;,
+    &quot;shipment_id&quot;: &quot;SHP-1003&quot;,
+    &quot;currency&quot;: &quot;USD&quot;,
+    &quot;total_cents&quot;: 6125,
+    &quot;status&quot;: &quot;ISSUED&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-head">
+                <span class="badge" style="background:#dc2626">CRITICAL</span>
+                <span class="badge-outline">CONFIRMED</span>
+                <span class="badge-outline">Confidence: HIGH</span>
+                <strong>BUG-2F68003D</strong> — Missing Authorization Enforcement (BOLA / BFLA) on POST /api/v1/shipments/{shipment_id}/assign-driver
+              </div>
+              <div class="meta">
+                <code>POST /api/v1/shipments/{shipment_id}/assign-driver</code> &middot; Env: benchmark-seeded &middot; Repro: reproduced &middot; Trace: <code>021e6c9849fd93bd5a4da6735bf3744d</code>
+              </div>
+              <div class="grid2">
+                <div><h4>Expected Result</h4><p>HTTP status in [403]</p></div>
+                <div><h4>Actual Result</h4><p>HTTP 200</p></div>
+              </div>
+              <h4>Business Impact</h4><p>Broken object-level or function-level authorization (OWASP API1/API5) exposes cross-tenant data and privileged actions to unauthorized users.</p>
+              <h4>Suggested Investigation</h4><p>Enforce tenant ownership checks on object lookups and strict RBAC role guards on privileged mutation endpoints.</p>
+              <h4>Reproduction Steps</h4><ol><li>Send POST /api/v1/shipments/SHP-1001/assign-driver with the sanitized request payload.</li><li>Observe HTTP 200 response and evaluate &#x27;http_status_code&#x27;.</li><li>Confirm actual behavior (HTTP 200) violates expected contract (HTTP status in [403]).</li></ol>
+              <h4>Supporting Evidence</h4><ul><li>Expected status [403], received 200 on POST /api/v1/shipments/SHP-1001/assign-driver</li><li>OpenTelemetry trace_id: 021e6c9849fd93bd5a4da6735bf3744d</li></ul>
+              <div class="grid2">
+                <div><h4>Sanitized Request</h4><pre>{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://127.0.0.1:8210/api/v1/shipments/SHP-1001/assign-driver&quot;,
+  &quot;headers&quot;: {
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Authorization&quot;: &quot;[REDACTED]&quot;,
+    &quot;traceparent&quot;: &quot;00-021e6c9849fd93bd5a4da6735bf3744d-a0e68d0e45fab660-01&quot;
+  },
+  &quot;body&quot;: {
+    &quot;driver_id&quot;: &quot;DRV-101&quot;
+  }
+}</pre></div>
+                <div><h4>Sanitized Response</h4><pre>{
+  &quot;status_code&quot;: 200,
+  &quot;latency_ms&quot;: 12.16,
+  &quot;headers&quot;: {
+    &quot;date&quot;: &quot;Sat, 19 Dec 2026 22:13:58 GMT&quot;,
+    &quot;server&quot;: &quot;uvicorn&quot;,
+    &quot;content-length&quot;: &quot;622&quot;,
+    &quot;content-type&quot;: &quot;application/json&quot;,
+    &quot;x-trace-id&quot;: &quot;021e6c9849fd93bd5a4da6735bf3744d&quot;
+  },
+  &quot;body&quot;: {
+    &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+    &quot;tracking_number&quot;: &quot;SR10000001&quot;,
+    &quot;tenant_id&quot;: &quot;acme&quot;,
+    &quot;sender_name&quot;: &quot;Acme Warehouse East&quot;,
+    &quot;recipient_name&quot;: &quot;Alice Mercer&quot;,
+    &quot;origin_city&quot;: &quot;Newark&quot;,
+    &quot;destination_city&quot;: &quot;Boston&quot;,
+    &quot;destination_country&quot;: &quot;US&quot;,
+    &quot;destination_postal_code&quot;: &quot;02110&quot;,
+    &quot;weight_kg&quot;: 4.5,
+    &quot;service_level&quot;: &quot;STANDARD&quot;,
+    &quot;status&quot;: &quot;CREATED&quot;,
+    &quot;driver_id&quot;: &quot;DRV-101&quot;,
+    &quot;pod_recorded&quot;: true,
+    &quot;pod&quot;: {
+      &quot;pod_id&quot;: &quot;POD-1001&quot;,
+      &quot;shipment_id&quot;: &quot;SHP-1001&quot;,
+      &quot;recipient_signature&quot;: &quot;A.Mercer&quot;,
+      &quot;signed_by&quot;: &quot;Alice Mercer&quot;,
+      &quot;latitude&quot;: 42.3601,
+      &quot;longitude&quot;: -71.0589,
+      &quot;captured_at&quot;: &quot;2026-12-18T18:00:00Z&quot;
+    },
+    &quot;created_at&quot;: &quot;2026-12-18T12:00:00Z&quot;,
+    &quot;updated_at&quot;: &quot;2026-12-19T22:13:58Z&quot;
+  }
+}</pre></div>
+              </div>
+            </div>
+            
+</div>
+</body>
+</html>

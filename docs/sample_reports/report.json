@@ -1,0 +1,1890 @@
+{
+  "report_type": "ai_api_quality_and_performance_report",
+  "run_summary": {
+    "run_id": "run_1c00e49d64",
+    "status": "completed",
+    "mode": "exploratory",
+    "provider": "deterministic",
+    "model_name": "deterministic",
+    "target_base_url": "http://127.0.0.1:8210",
+    "environment": "benchmark-seeded",
+    "started_at": "2026-12-19T22:13:58Z",
+    "finished_at": "2026-12-19T22:14:04Z",
+    "duration_seconds": 6.07,
+    "endpoints_discovered": 23,
+    "endpoints_tested": 21,
+    "coverage_pct": 91.3,
+    "total_requests": 95,
+    "duplicate_requests": 5,
+    "passed_checks": 109,
+    "failed_checks": 22,
+    "pass_rate": 83.2,
+    "confirmed_defects": 21,
+    "suspected_defects": 0,
+    "tokens_used": 0,
+    "estimated_cost_usd": 0.0,
+    "regression_tests_generated": 27,
+    "error_message": null
+  },
+  "defects": [
+    {
+      "defect_id": "BUG-F6CB923B",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "654aa18c9c5b4d7c",
+      "title": "Performance SLO Breach Under Controlled Load on GET /api/v1/routes",
+      "category": "performance",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/routes",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/routes with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'controlled_load_p95_slo'.",
+        "Confirm actual behavior (P95=903.0ms (latencies=[76.2, 336.3, 592.7, 903.0])) violates expected contract (Controlled concurrent P95 latency <= 150.0ms (4 concurrent requests))."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/routes",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-9612d9775aca0584786982d9db10ca97-216140fad9deea87-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 592.71,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "401",
+          "content-type": "application/json",
+          "x-trace-id": "9612d9775aca0584786982d9db10ca97"
+        },
+        "body": {
+          "routes": [
+            {
+              "route_id": "RT-NE-01",
+              "hub_code": "HUB-NYC",
+              "stops": [
+                "Newark",
+                "Jersey City",
+                "Manhattan"
+              ],
+              "distance_km": 42.5,
+              "eta_minutes": 95
+            },
+            {
+              "route_id": "RT-MW-01",
+              "hub_code": "HUB-CHI",
+              "stops": [
+                "Chicago",
+                "Evanston",
+                "Skokie"
+              ],
+              "distance_km": 38.0,
+              "eta_minutes": 80
+            },
+            {
+              "route_id": "RT-WC-01",
+              "hub_code": "HUB-LAX",
+              "stops": [
+                "Los Angeles",
+                "Santa Monica",
+                "Pasadena"
+              ],
+              "distance_km": 54.2,
+              "eta_minutes": 115
+            }
+          ],
+          "total": 3
+        }
+      },
+      "expected_result": "Controlled concurrent P95 latency <= 150.0ms (4 concurrent requests)",
+      "actual_result": "P95=903.0ms (latencies=[76.2, 336.3, 592.7, 903.0])",
+      "business_impact": "Endpoint latency degrades sharply under controlled concurrent load, breaching P95 SLO thresholds.",
+      "supporting_evidence": [
+        "Severe latency degradation under 4-VU concurrent burst: P95=903.0ms > 150.0ms",
+        "OpenTelemetry trace_id: 9612d9775aca0584786982d9db10ca97"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Profile lock contention, database connection pooling, and N+1 queries using OpenTelemetry spans and k6 load tests.",
+      "trace_id": "9612d9775aca0584786982d9db10ca97",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:03Z"
+    },
+    {
+      "defect_id": "BUG-34C07661",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "c2f4100ccce54a30",
+      "title": "Response Contract Violates OpenAPI Schema on GET /api/v1/tracking/{tracking_number}",
+      "category": "schema_mismatch",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/tracking/{tracking_number}",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'response_schema_contract'.",
+        "Confirm actual behavior (Schema violations (2): <root>: 'current_hub' is a required property; weight_kg: '4.5' is not of type 'number') violates expected contract (Response conforms strictly to declared OpenAPI response schema)."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/tracking/SR10000001",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-adf003021836b568f513073612864b56-df9fff4121bf531c-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.09,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "376",
+          "content-type": "application/json",
+          "x-trace-id": "adf003021836b568f513073612864b56"
+        },
+        "body": {
+          "tracking_number": "SR10000001",
+          "shipment_id": "SHP-1001",
+          "status": "IN_TRANSIT",
+          "weight_kg": "4.5",
+          "picked_up_at": "2026-12-18T13:00:00Z",
+          "estimated_delivery_at": "2026-12-18T08:00:00",
+          "delivered_at": "2026-12-18T11:00:00",
+          "events": [
+            {
+              "status": "CREATED",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-18T12:00:00Z"
+            },
+            {
+              "status": "IN_TRANSIT",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-19T22:13:59Z"
+            }
+          ]
+        }
+      },
+      "expected_result": "Response conforms strictly to declared OpenAPI response schema",
+      "actual_result": "Schema violations (2): <root>: 'current_hub' is a required property; weight_kg: '4.5' is not of type 'number'",
+      "business_impact": "Response payload violates published OpenAPI schema types or omits required fields, breaking typed SDKs and client deserializers.",
+      "supporting_evidence": [
+        "<root>: 'current_hub' is a required property; weight_kg: '4.5' is not of type 'number'",
+        "OpenTelemetry trace_id: adf003021836b568f513073612864b56"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Validate response models against OpenAPI schema contracts in CI (Schemathesis) and avoid unvalidated raw JSON responses.",
+      "trace_id": "adf003021836b568f513073612864b56",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-4845D10D",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "34033211e025457d",
+      "title": "UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}",
+      "category": "timezone_inconsistency",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/tracking/{tracking_number}",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'timestamp_utc_timezone_format'.",
+        "Confirm actual behavior (Timezone-naive timestamp fields: estimated_delivery_at=2026-12-18T08:00:00, delivered_at=2026-12-18T11:00:00) violates expected contract (All ISO-8601 timestamp fields include explicit UTC/timezone designator (e.g., 'Z'))."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/tracking/SR10000001",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-adf003021836b568f513073612864b56-df9fff4121bf531c-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.09,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "376",
+          "content-type": "application/json",
+          "x-trace-id": "adf003021836b568f513073612864b56"
+        },
+        "body": {
+          "tracking_number": "SR10000001",
+          "shipment_id": "SHP-1001",
+          "status": "IN_TRANSIT",
+          "weight_kg": "4.5",
+          "picked_up_at": "2026-12-18T13:00:00Z",
+          "estimated_delivery_at": "2026-12-18T08:00:00",
+          "delivered_at": "2026-12-18T11:00:00",
+          "events": [
+            {
+              "status": "CREATED",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-18T12:00:00Z"
+            },
+            {
+              "status": "IN_TRANSIT",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-19T22:13:59Z"
+            }
+          ]
+        }
+      },
+      "expected_result": "All ISO-8601 timestamp fields include explicit UTC/timezone designator (e.g., 'Z')",
+      "actual_result": "Timezone-naive timestamp fields: estimated_delivery_at=2026-12-18T08:00:00, delivered_at=2026-12-18T11:00:00",
+      "business_impact": "Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.",
+      "supporting_evidence": [
+        "Naive local timestamps create UTC vs local timezone drift across distributed clients.",
+        "OpenTelemetry trace_id: adf003021836b568f513073612864b56"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Standardize all API datetime serialization to timezone-aware UTC ISO-8601 ('Z') and enforce chronological invariants in unit tests.",
+      "trace_id": "adf003021836b568f513073612864b56",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-8239BD48",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "81951b8ff3b1e062",
+      "title": "UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}",
+      "category": "timezone_inconsistency",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/tracking/{tracking_number}",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'timestamp_order_estimated_delivery_at'.",
+        "Confirm actual behavior (picked_up_at=2026-12-18T13:00:00Z, estimated_delivery_at=2026-12-18T08:00:00) violates expected contract (estimated_delivery_at >= picked_up_at)."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/tracking/SR10000001",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-adf003021836b568f513073612864b56-df9fff4121bf531c-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.09,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "376",
+          "content-type": "application/json",
+          "x-trace-id": "adf003021836b568f513073612864b56"
+        },
+        "body": {
+          "tracking_number": "SR10000001",
+          "shipment_id": "SHP-1001",
+          "status": "IN_TRANSIT",
+          "weight_kg": "4.5",
+          "picked_up_at": "2026-12-18T13:00:00Z",
+          "estimated_delivery_at": "2026-12-18T08:00:00",
+          "delivered_at": "2026-12-18T11:00:00",
+          "events": [
+            {
+              "status": "CREATED",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-18T12:00:00Z"
+            },
+            {
+              "status": "IN_TRANSIT",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-19T22:13:59Z"
+            }
+          ]
+        }
+      },
+      "expected_result": "estimated_delivery_at >= picked_up_at",
+      "actual_result": "picked_up_at=2026-12-18T13:00:00Z, estimated_delivery_at=2026-12-18T08:00:00",
+      "business_impact": "Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.",
+      "supporting_evidence": [
+        "Chronological inversion detected: estimated_delivery_at precedes picked_up_at.",
+        "OpenTelemetry trace_id: adf003021836b568f513073612864b56"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Standardize all API datetime serialization to timezone-aware UTC ISO-8601 ('Z') and enforce chronological invariants in unit tests.",
+      "trace_id": "adf003021836b568f513073612864b56",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-C127AC98",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "9307895c5b7000e7",
+      "title": "UTC vs Local Timezone Inconsistency on GET /api/v1/tracking/{tracking_number}",
+      "category": "timezone_inconsistency",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/tracking/{tracking_number}",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/tracking/SR10000001 with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'timestamp_order_delivered_at'.",
+        "Confirm actual behavior (picked_up_at=2026-12-18T13:00:00Z, delivered_at=2026-12-18T11:00:00) violates expected contract (delivered_at >= picked_up_at)."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/tracking/SR10000001",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-adf003021836b568f513073612864b56-df9fff4121bf531c-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.09,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "376",
+          "content-type": "application/json",
+          "x-trace-id": "adf003021836b568f513073612864b56"
+        },
+        "body": {
+          "tracking_number": "SR10000001",
+          "shipment_id": "SHP-1001",
+          "status": "IN_TRANSIT",
+          "weight_kg": "4.5",
+          "picked_up_at": "2026-12-18T13:00:00Z",
+          "estimated_delivery_at": "2026-12-18T08:00:00",
+          "delivered_at": "2026-12-18T11:00:00",
+          "events": [
+            {
+              "status": "CREATED",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-18T12:00:00Z"
+            },
+            {
+              "status": "IN_TRANSIT",
+              "hub": "HUB-NYC",
+              "timestamp": "2026-12-19T22:13:59Z"
+            }
+          ]
+        }
+      },
+      "expected_result": "delivered_at >= picked_up_at",
+      "actual_result": "picked_up_at=2026-12-18T13:00:00Z, delivered_at=2026-12-18T11:00:00",
+      "business_impact": "Timezone-naive or offset-shifted timestamps break SLA calculations, customer ETA displays, and cross-region audit logs.",
+      "supporting_evidence": [
+        "Chronological inversion detected: delivered_at precedes picked_up_at.",
+        "OpenTelemetry trace_id: adf003021836b568f513073612864b56"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Standardize all API datetime serialization to timezone-aware UTC ISO-8601 ('Z') and enforce chronological invariants in unit tests.",
+      "trace_id": "adf003021836b568f513073612864b56",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-3E41BA6C",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "928de4ef8d90557d",
+      "title": "Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/shipments/{shipment_id}/pod",
+      "category": "downstream_consistency",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/shipments/{shipment_id}/pod",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments/SHP-1001/pod with the sanitized request payload.",
+        "Observe HTTP 201 response and evaluate 'otel_downstream_trace_health'.",
+        "Confirm actual behavior (HTTP 201 returned while OTel trace 74a30e27ae004c35367f83818be2f861 recorded ERROR spans: db.pod.insert (Write-behind cache dropped POD commit)) violates expected contract (HTTP 2xx must not mask failed downstream service/database spans)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments/SHP-1001/pod",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-74a30e27ae004c35367f83818be2f861-6a2883d32461b7ac-01"
+        },
+        "body": {
+          "recipient_signature": "qa.synthetic@example.test",
+          "signed_by": "Synthetic QA User",
+          "latitude": 40.72,
+          "longitude": -74.01
+        }
+      },
+      "sanitized_response": {
+        "status_code": 201,
+        "latency_ms": 10.12,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "205",
+          "content-type": "application/json",
+          "x-trace-id": "74a30e27ae004c35367f83818be2f861"
+        },
+        "body": {
+          "pod_id": "POD-CCF921D6",
+          "shipment_id": "SHP-1001",
+          "recipient_signature": "qa.synthetic@example.test",
+          "signed_by": "Synthetic QA User",
+          "latitude": 40.72,
+          "longitude": -74.01,
+          "captured_at": "2026-12-19T22:14:01Z"
+        }
+      },
+      "expected_result": "HTTP 2xx must not mask failed downstream service/database spans",
+      "actual_result": "HTTP 201 returned while OTel trace 74a30e27ae004c35367f83818be2f861 recorded ERROR spans: db.pod.insert (Write-behind cache dropped POD commit)",
+      "business_impact": "API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.",
+      "supporting_evidence": [
+        "Silent downstream failure correlated via OpenTelemetry trace 74a30e27ae004c35367f83818be2f861: db.pod.insert (Write-behind cache dropped POD commit)",
+        "OpenTelemetry trace_id: 74a30e27ae004c35367f83818be2f861"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.",
+      "trace_id": "74a30e27ae004c35367f83818be2f861",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-3105BAA3",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "d532597b875f0b5d",
+      "title": "Validation Failure (http_status_code) on POST /api/v2/international/customs",
+      "category": "status_code",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v2/international/customs",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v2/international/customs with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 200) violates expected contract (HTTP status in [201])."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v2/international/customs",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-0280ccbaa5ea1f850ea26a03066858fc-d12b46f284c474fd-01"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "hs_code": "847130",
+          "declared_value_cents": 100,
+          "destination_country": "GB"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 14.43,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "162",
+          "content-type": "application/json",
+          "x-trace-id": "0280ccbaa5ea1f850ea26a03066858fc"
+        },
+        "body": {
+          "clearance_id": "CUS-C57B1C31",
+          "shipment_id": "SHP-1001",
+          "hs_code": "847130",
+          "declared_value": 1.0,
+          "duty_amount": 0.12,
+          "currency": "usd",
+          "clearance_status": "APPROVED"
+        }
+      },
+      "expected_result": "HTTP status in [201]",
+      "actual_result": "HTTP 200",
+      "business_impact": "API contract or invariant failure on POST /api/v2/international/customs degrades client reliability and data integrity.",
+      "supporting_evidence": [
+        "Expected status [201], received 200 on POST /api/v2/international/customs",
+        "OpenTelemetry trace_id: 0280ccbaa5ea1f850ea26a03066858fc"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Reproduce POST /api/v2/international/customs with the captured sanitized payload and inspect server handler validation and serialization.",
+      "trace_id": "0280ccbaa5ea1f850ea26a03066858fc",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-6261AC33",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "36a3e3f53bbbe219",
+      "title": "Billing Quote Line-Item Calculation Mismatch on POST /api/v1/billing/quote",
+      "category": "billing_calculation",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/billing/quote",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/billing/quote with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'billing_line_item_arithmetic'.",
+        "Confirm actual behavior (total_cents == 6450) violates expected contract (total_cents == sum(base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306)) == 4131)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/billing/quote",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-a69146253b0a6f909f09c574408ed431-e2f10360be46e1fd-01"
+        },
+        "body": {
+          "weight_kg": 10.5,
+          "origin_country": "US",
+          "destination_country": "US",
+          "service_level": "STANDARD"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 9.59,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:14:00 GMT",
+          "server": "uvicorn",
+          "content-length": "151",
+          "content-type": "application/json",
+          "x-trace-id": "a69146253b0a6f909f09c574408ed431"
+        },
+        "body": {
+          "currency": "USD",
+          "base_rate_cents": 1200,
+          "weight_surcharge_cents": 2625,
+          "international_surcharge_cents": 0,
+          "fuel_surcharge_cents": 306,
+          "total_cents": 6450
+        }
+      },
+      "expected_result": "total_cents == sum(base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306)) == 4131",
+      "actual_result": "total_cents == 6450",
+      "business_impact": "Incorrect financial total calculations lead to direct revenue leakage or customer overbilling disputes.",
+      "supporting_evidence": [
+        "Billing mismatch of 2319 cents (base_rate_cents(1200) + weight_surcharge_cents(2625) + international_surcharge_cents(0) + fuel_surcharge_cents(306) = 4131, got 6450)",
+        "OpenTelemetry trace_id: a69146253b0a6f909f09c574408ed431"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Reconcile total_cents deterministically as the exact integer sum of all minor-unit line items and add property-based billing tests.",
+      "trace_id": "a69146253b0a6f909f09c574408ed431",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:01Z"
+    },
+    {
+      "defect_id": "BUG-614BAFB1",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "81b7ed10b5c89326",
+      "title": "Gateway Migration Response Parity Mismatch on POST /api/v2/international/customs",
+      "category": "migration_parity",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v2/international/customs",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v2/international/customs with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'gateway_v1_v2_response_parity'.",
+        "Confirm actual behavior (status_code: v1=201 vs v2=200; missing_in_v2=['customs_duty_cents', 'declared_value_cents'], extra_in_v2=['declared_value', 'duty_amount']; field 'clearance_status': v1='CLEARED' vs v2='APPROVED'; field 'currency': v1='USD' vs v2='usd') violates expected contract (v2 route /api/v2/international/customs matches v1 /api/v1/international/customs status code, keys, and normalized values)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v2/international/customs",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-b2ecc03e727b6f15651e649ab94e5046-71d5f6c7bd90c449-01"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "hs_code": "847130",
+          "declared_value_cents": 100,
+          "destination_country": "GB"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 10.4,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "162",
+          "content-type": "application/json",
+          "x-trace-id": "b2ecc03e727b6f15651e649ab94e5046"
+        },
+        "body": {
+          "clearance_id": "CUS-12B1C0F4",
+          "shipment_id": "SHP-1001",
+          "hs_code": "847130",
+          "declared_value": 1.0,
+          "duty_amount": 0.12,
+          "currency": "usd",
+          "clearance_status": "APPROVED"
+        }
+      },
+      "expected_result": "v2 route /api/v2/international/customs matches v1 /api/v1/international/customs status code, keys, and normalized values",
+      "actual_result": "status_code: v1=201 vs v2=200; missing_in_v2=['customs_duty_cents', 'declared_value_cents'], extra_in_v2=['declared_value', 'duty_amount']; field 'clearance_status': v1='CLEARED' vs v2='APPROVED'; field 'currency': v1='USD' vs v2='usd'",
+      "business_impact": "Gateway or v2 migration alters field names, status codes, or numeric precision, breaking existing API consumers.",
+      "supporting_evidence": [
+        "status_code: v1=201 vs v2=200; missing_in_v2=['customs_duty_cents', 'declared_value_cents'], extra_in_v2=['declared_value', 'duty_amount']; field 'clearance_status': v1='CLEARED' vs v2='APPROVED'; field 'currency': v1='USD' vs v2='usd'",
+        "OpenTelemetry trace_id: b2ecc03e727b6f15651e649ab94e5046"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Run oasdiff breaking-change checks in CI and preserve legacy field aliases/status codes behind a compatibility adapter.",
+      "trace_id": "b2ecc03e727b6f15651e649ab94e5046",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:00Z"
+    },
+    {
+      "defect_id": "BUG-CB780C3A",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "f042244a40407ea4",
+      "title": "Geofencing Boundary Check False Positive on POST /api/v1/geofences/check",
+      "category": "geofencing_boundary",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/geofences/check",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/geofences/check with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'geofence_boundary_invariant'.",
+        "Confirm actual behavior (inside_zone == True) violates expected contract (inside_zone == (distance_km 3935.746 <= radius_km 25.0) == False)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/geofences/check",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-f3ac97139c29ffce12226e9b8d7220aa-9e5a1482ea624b4d-01"
+        },
+        "body": {
+          "hub_code": "HUB-NYC",
+          "latitude": 34.0522,
+          "longitude": -118.2437
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 9.28,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "81",
+          "content-type": "application/json",
+          "x-trace-id": "f3ac97139c29ffce12226e9b8d7220aa"
+        },
+        "body": {
+          "hub_code": "HUB-NYC",
+          "distance_km": 3935.746,
+          "radius_km": 25.0,
+          "inside_zone": true
+        }
+      },
+      "expected_result": "inside_zone == (distance_km 3935.746 <= radius_km 25.0) == False",
+      "actual_result": "inside_zone == True",
+      "business_impact": "False-positive geofence matches trigger premature arrival alerts and invalidate automated dispatch routing.",
+      "supporting_evidence": [
+        "Geofence boundary violation: point at 3935.746km vs radius 25.0km returned inside_zone=True",
+        "OpenTelemetry trace_id: f3ac97139c29ffce12226e9b8d7220aa"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Verify Haversine/polygon containment math across negative longitudes and boundary radii without sign/absolute-value shortcuts.",
+      "trace_id": "f3ac97139c29ffce12226e9b8d7220aa",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:00Z"
+    },
+    {
+      "defect_id": "BUG-A7EB2CC1",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "b5c2f79eab203316",
+      "title": "API Version Header Backward Incompatibility on GET /api/v1/shipments",
+      "category": "version_compatibility",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/shipments",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/shipments with the sanitized request payload.",
+        "Observe HTTP 500 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 500) violates expected contract (HTTP status in [200])."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/shipments",
+        "headers": {
+          "Accept": "application/json",
+          "X-API-Version": "2025-01",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-9c802039a132dcdf96db5c6032ae3db3-cee0d84a51b1d445-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 500,
+        "latency_ms": 8.37,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "72",
+          "content-type": "application/json",
+          "x-trace-id": "9c802039a132dcdf96db5c6032ae3db3"
+        },
+        "body": {
+          "detail": "KeyError: legacy serializer 'v2025_shipment_schema' missing"
+        }
+      },
+      "expected_result": "HTTP status in [200]",
+      "actual_result": "HTTP 500",
+      "business_impact": "Legacy API version headers trigger unhandled server errors instead of backward-compatible serialization.",
+      "supporting_evidence": [
+        "Expected status [200], received 500 on GET /api/v1/shipments",
+        "OpenTelemetry trace_id: 9c802039a132dcdf96db5c6032ae3db3"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Add versioned response serializers and contract tests covering all supported X-API-Version headers.",
+      "trace_id": "9c802039a132dcdf96db5c6032ae3db3",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:00Z"
+    },
+    {
+      "defect_id": "BUG-567CC2D1",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "5bf8edfd3890681d",
+      "title": "Incorrect Pagination Offset / Sorting Order on GET /api/v1/shipments",
+      "category": "pagination_sorting",
+      "owasp_category": null,
+      "severity": "medium",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/shipments",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/shipments with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'pagination_and_sorting_contract'.",
+        "Confirm actual behavior (total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs ['SHP-1001', 'SHP-1002']; items not sorted by weight_kg desc: [4.5, 12.0]) violates expected contract (Non-overlapping pages, total_pages=13, sorted weight_kg desc)."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/shipments",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-c85d6abb4fab1d4981572ba9c827782d-ccd5723ce2e3bd91-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.39,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "1132",
+          "content-type": "application/json",
+          "x-trace-id": "c85d6abb4fab1d4981572ba9c827782d"
+        },
+        "body": {
+          "items": [
+            {
+              "shipment_id": "SHP-1001",
+              "tracking_number": "SR10000001",
+              "tenant_id": "acme",
+              "sender_name": "Acme Warehouse East",
+              "recipient_name": "Alice Mercer",
+              "origin_city": "Newark",
+              "destination_city": "Boston",
+              "destination_country": "US",
+              "destination_postal_code": "02110",
+              "weight_kg": 4.5,
+              "service_level": "STANDARD",
+              "status": "IN_TRANSIT",
+              "driver_id": "DRV-101",
+              "pod_recorded": true,
+              "pod": {
+                "pod_id": "POD-1001",
+                "shipment_id": "SHP-1001",
+                "recipient_signature": "A.Mercer",
+                "signed_by": "Alice Mercer",
+                "latitude": 42.3601,
+                "longitude": -71.0589,
+                "captured_at": "2026-12-18T18:00:00Z"
+              },
+              "created_at": "2026-12-18T12:00:00Z",
+              "updated_at": "2026-12-19T22:13:59Z"
+            },
+            {
+              "shipment_id": "SHP-1002",
+              "tracking_number": "SR10000002",
+              "tenant_id": "acme",
+              "sender_name": "Acme Warehouse East",
+              "recipient_name": "David Kim",
+              "origin_city": "Chicago",
+              "destination_city": "Detroit",
+              "destination_country": "US",
+              "destination_postal_code": "48201",
+              "weight_kg": 12.0,
+              "service_level": "STANDARD",
+              "status": "IN_TRANSIT",
+              "driver_id": "DRV-102",
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-18T12:15:00Z",
+              "updated_at": "2026-12-18T14:00:00Z"
+            }
+          ],
+          "page": 1,
+          "limit": 2,
+          "total": 25,
+          "total_pages": 25
+        }
+      },
+      "expected_result": "Non-overlapping pages, total_pages=13, sorted weight_kg desc",
+      "actual_result": "total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs ['SHP-1001', 'SHP-1002']; items not sorted by weight_kg desc: [4.5, 12.0]",
+      "business_impact": "Broken pagination offsets, duplicate items across pages, or ignored sort orders corrupt list views and batch integrations.",
+      "supporting_evidence": [
+        "total_pages=25 (expected 13 for total=25, limit=2); page 1 and page 2 overlap on IDs ['SHP-1001', 'SHP-1002']; items not sorted by weight_kg desc: [4.5, 12.0]",
+        "OpenTelemetry trace_id: c85d6abb4fab1d4981572ba9c827782d"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Apply deterministic SQL/in-memory ORDER BY before slicing OFFSET/LIMIT and compute total_pages = ceil(total / limit).",
+      "trace_id": "c85d6abb4fab1d4981572ba9c827782d",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:00Z"
+    },
+    {
+      "defect_id": "BUG-9FF5A08A",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "8cdbfdc64aec27ac",
+      "title": "Query Parameter Filtering Ignored on GET /api/v1/shipments",
+      "category": "filtering",
+      "owasp_category": null,
+      "severity": "medium",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/shipments",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/shipments with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'filtering_status'.",
+        "Confirm actual behavior (9/10 items violated filter (['IN_TRANSIT', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'PICKED_UP', 'CREATED'])) violates expected contract (All returned items satisfy status == 'DELIVERED')."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/shipments",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-1020aa0a7ae8969dd29da7a54e2c2820-b6b7663224ecc11e-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.99,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "4767",
+          "content-type": "application/json",
+          "x-trace-id": "1020aa0a7ae8969dd29da7a54e2c2820"
+        },
+        "body": {
+          "items": [
+            {
+              "shipment_id": "SHP-1001",
+              "tracking_number": "SR10000001",
+              "tenant_id": "acme",
+              "sender_name": "Acme Warehouse East",
+              "recipient_name": "Alice Mercer",
+              "origin_city": "Newark",
+              "destination_city": "Boston",
+              "destination_country": "US",
+              "destination_postal_code": "02110",
+              "weight_kg": 4.5,
+              "service_level": "STANDARD",
+              "status": "IN_TRANSIT",
+              "driver_id": "DRV-101",
+              "pod_recorded": true,
+              "pod": {
+                "pod_id": "POD-1001",
+                "shipment_id": "SHP-1001",
+                "recipient_signature": "A.Mercer",
+                "signed_by": "Alice Mercer",
+                "latitude": 42.3601,
+                "longitude": -71.0589,
+                "captured_at": "2026-12-18T18:00:00Z"
+              },
+              "created_at": "2026-12-18T12:00:00Z",
+              "updated_at": "2026-12-19T22:13:59Z"
+            },
+            {
+              "shipment_id": "SHP-1002",
+              "tracking_number": "SR10000002",
+              "tenant_id": "acme",
+              "sender_name": "Acme Warehouse East",
+              "recipient_name": "David Kim",
+              "origin_city": "Chicago",
+              "destination_city": "Detroit",
+              "destination_country": "US",
+              "destination_postal_code": "48201",
+              "weight_kg": 12.0,
+              "service_level": "STANDARD",
+              "status": "IN_TRANSIT",
+              "driver_id": "DRV-102",
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-18T12:15:00Z",
+              "updated_at": "2026-12-18T14:00:00Z"
+            },
+            {
+              "shipment_id": "SHP-1003",
+              "tracking_number": "SR10000003",
+              "tenant_id": "globex",
+              "sender_name": "Globex Logistics West",
+              "recipient_name": "Sofia Rossi",
+              "origin_city": "Los Angeles",
+              "destination_city": "Toronto",
+              "destination_country": "CA",
+              "destination_postal_code": "M5V2T6",
+              "weight_kg": 18.5,
+              "service_level": "OVERNIGHT",
+              "status": "DELIVERED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-18T12:30:00Z",
+              "updated_at": "2026-12-19T22:13:59Z"
+            },
+            {
+              "shipment_id": "SHP-1004",
+              "tracking_number": "SR10000004",
+              "tenant_id": "globex",
+              "sender_name": "Globex Logistics West",
+              "recipient_name": "Liam O'Connor",
+              "origin_city": "Newark",
+              "destination_city": "Philadelphia",
+              "destination_country": "US",
+              "destination_postal_code": "19103",
+              "weight_kg": 2.2,
+              "service_level": "STANDARD",
+              "status": "OUT_FOR_DELIVERY",
+              "driver_id": "DRV-101",
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-18T12:45:00Z",
+              "updated_at": "2026-12-18T15:00:00Z"
+            },
+            {
+              "shipment_id": "SHP-1005",
+              "tracking_number": "SR10000005",
+              "tenant_id": "acme",
+              "sender_name": "Acme Distribution",
+              "recipient_name": "Nora Al-Mansoor",
+              "origin_city": "Newark",
+              "destination_city": "London",
+              "destination_country": "GB",
+              "destination_postal_code": "EC1A1BB",
+              "weight_kg": 8.0,
+              "service_level": "EXPRESS",
+              "status": "PICKED_UP",
+              "driver_id": "DRV-103",
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-18T13:00:00Z",
+              "updated_at": "2026-12-18T14:00:00Z"
+            },
+            {
+              "shipment_id": "SHP-074FB9BC",
+              "tracking_number": "SR48663416",
+              "tenant_id": "swiftroute",
+              "sender_name": "Synthetic QA User",
+              "recipient_name": "Synthetic QA User",
+              "origin_city": "Newark",
+              "destination_city": "Newark",
+              "destination_country": "US",
+              "destination_postal_code": "10001",
+              "weight_kg": 10.5,
+              "service_level": "STANDARD",
+              "status": "CREATED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-19T22:13:45Z",
+              "updated_at": "2026-12-19T22:13:45Z"
+            },
+            {
+              "shipment_id": "SHP-674BAB15",
+              "tracking_number": "SR70182172",
+              "tenant_id": "swiftroute",
+              "sender_name": "Synthetic QA User",
+              "recipient_name": "Synthetic QA User",
+              "origin_city": "Newark",
+              "destination_city": "Newark",
+              "destination_country": "US",
+              "destination_postal_code": "10001",
+              "weight_kg": 10.5,
+              "service_level": "STANDARD",
+              "status": "CREATED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-19T22:13:46Z",
+              "updated_at": "2026-12-19T22:13:46Z"
+            },
+            {
+              "shipment_id": "SHP-0A456BDA",
+              "tracking_number": "SR17403957",
+              "tenant_id": "swiftroute",
+              "sender_name": "Synthetic QA User",
+              "recipient_name": "Synthetic QA User",
+              "origin_city": "Newark",
+              "destination_city": "Newark",
+              "destination_country": "US",
+              "destination_postal_code": "10001",
+              "weight_kg": 10.5,
+              "service_level": "STANDARD",
+              "status": "CREATED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-19T22:13:46Z",
+              "updated_at": "2026-12-19T22:13:46Z"
+            },
+            {
+              "shipment_id": "SHP-125D975C",
+              "tracking_number": "SR43130792",
+              "tenant_id": "swiftroute",
+              "sender_name": "Synthetic QA User",
+              "recipient_name": "Synthetic QA User",
+              "origin_city": "Newark",
+              "destination_city": "Newark",
+              "destination_country": "US",
+              "destination_postal_code": "10001",
+              "weight_kg": 10.5,
+              "service_level": "STANDARD",
+              "status": "CREATED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-19T22:13:46Z",
+              "updated_at": "2026-12-19T22:13:46Z"
+            },
+            {
+              "shipment_id": "SHP-A64B88BF",
+              "tracking_number": "SR79173814",
+              "tenant_id": "swiftroute",
+              "sender_name": "Synthetic QA User",
+              "recipient_name": "Synthetic QA User",
+              "origin_city": "Newark",
+              "destination_city": "Newark",
+              "destination_country": "US",
+              "destination_postal_code": "",
+              "weight_kg": -12.5,
+              "service_level": "STANDARD",
+              "status": "CREATED",
+              "driver_id": null,
+              "pod_recorded": false,
+              "pod": null,
+              "created_at": "2026-12-19T22:13:46Z",
+              "updated_at": "2026-12-19T22:13:46Z"
+            }
+          ],
+          "page": 1,
+          "limit": 10,
+          "total": 25,
+          "total_pages": 25
+        }
+      },
+      "expected_result": "All returned items satisfy status == 'DELIVERED'",
+      "actual_result": "9/10 items violated filter (['IN_TRANSIT', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'PICKED_UP', 'CREATED'])",
+      "business_impact": "Query filters fail to restrict returned records, leaking unrelated statuses into operator dashboards and automated jobs.",
+      "supporting_evidence": [
+        "Query filter status=DELIVERED returned unmatched items",
+        "OpenTelemetry trace_id: 1020aa0a7ae8969dd29da7a54e2c2820"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Ensure query filter predicates are applied prior to pagination and covered by negative filter assertions.",
+      "trace_id": "1020aa0a7ae8969dd29da7a54e2c2820",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:14:00Z"
+    },
+    {
+      "defect_id": "BUG-3DD9398B",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "9538d0cf0a6f9cc3",
+      "title": "Read-After-Write Data Persistence Failure on POST /api/v1/shipments/{shipment_id}/pod",
+      "category": "data_persistence",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/shipments/{shipment_id}/pod",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments/SHP-1002/pod with the sanitized request payload.",
+        "Observe HTTP 201 response and evaluate 'read_after_write_data_persistence'.",
+        "Confirm actual behavior (pod_recorded=False) violates expected contract (After HTTP 201 on POST /api/v1/shipments/SHP-1002/pod, GET /api/v1/shipments/SHP-1002 reflects pod_recorded=True)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments/SHP-1002/pod",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-c3ec134cb28b60aa20cca86d182b2394-49ce6544d31a8427-01"
+        },
+        "body": {
+          "recipient_signature": "qa.synthetic@example.test",
+          "signed_by": "Synthetic QA User",
+          "latitude": 40.72,
+          "longitude": -74.01
+        }
+      },
+      "sanitized_response": {
+        "status_code": 201,
+        "latency_ms": 10.13,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "205",
+          "content-type": "application/json",
+          "x-trace-id": "c3ec134cb28b60aa20cca86d182b2394"
+        },
+        "body": {
+          "pod_id": "POD-F972FDFB",
+          "shipment_id": "SHP-1002",
+          "recipient_signature": "qa.synthetic@example.test",
+          "signed_by": "Synthetic QA User",
+          "latitude": 40.72,
+          "longitude": -74.01,
+          "captured_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "After HTTP 201 on POST /api/v1/shipments/SHP-1002/pod, GET /api/v1/shipments/SHP-1002 reflects pod_recorded=True",
+      "actual_result": "pod_recorded=False",
+      "business_impact": "Write endpoint reports 201 Created, but subsequent reads do not reflect the committed record, causing silent data loss.",
+      "supporting_evidence": [
+        "Write succeeded with HTTP 201 but follow-up GET did not persist pod_recorded=True",
+        "OpenTelemetry trace_id: c3ec134cb28b60aa20cca86d182b2394"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Audit write-behind/transaction commit paths and ensure read-after-write consistency before returning HTTP 2xx.",
+      "trace_id": "c3ec134cb28b60aa20cca86d182b2394",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-E2B9812C",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "e643b98d5b7073c1",
+      "title": "Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/notifications/dispatch",
+      "category": "downstream_consistency",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/notifications/dispatch",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/notifications/dispatch with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'read_after_write_downstream_consistency'.",
+        "Confirm actual behavior (NTF-3E3234A0 in notifications list -> False (count=0)) violates expected contract (After HTTP 200 on POST /api/v1/notifications/dispatch, GET /api/v1/notifications reflects notification_id='NTF-3E3234A0')."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/notifications/dispatch",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-a67b811334917c67b00b3cb335bb15f7-b6e14c5b0c9113ee-01"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "channel": "EMAIL",
+          "recipient": "qa.synthetic@example.test",
+          "message": "Automated synthetic API verification alert"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 10.16,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "229",
+          "content-type": "application/json",
+          "x-trace-id": "a67b811334917c67b00b3cb335bb15f7"
+        },
+        "body": {
+          "notification_id": "NTF-3E3234A0",
+          "shipment_id": "SHP-1001",
+          "channel": "EMAIL",
+          "recipient": "qa.synthetic@example.test",
+          "message": "Automated synthetic API verification alert",
+          "status": "QUEUED",
+          "dispatched_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "After HTTP 200 on POST /api/v1/notifications/dispatch, GET /api/v1/notifications reflects notification_id='NTF-3E3234A0'",
+      "actual_result": "NTF-3E3234A0 in notifications list -> False (count=0)",
+      "business_impact": "API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.",
+      "supporting_evidence": [
+        "Write succeeded with HTTP 200 but follow-up GET did not persist notification_id='NTF-3E3234A0'",
+        "OpenTelemetry trace_id: a67b811334917c67b00b3cb335bb15f7"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.",
+      "trace_id": "a67b811334917c67b00b3cb335bb15f7",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-2634C352",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "d39009b0be38fc1a",
+      "title": "Silent Downstream Failure Behind HTTP 2xx (OTel Trace Error) on POST /api/v1/notifications/dispatch",
+      "category": "downstream_consistency",
+      "owasp_category": null,
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/notifications/dispatch",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/notifications/dispatch with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'otel_downstream_trace_health'.",
+        "Confirm actual behavior (HTTP 200 returned while OTel trace a67b811334917c67b00b3cb335bb15f7 recorded ERROR spans: downstream.notification_store.write (Notification broker timeout: record dropped)) violates expected contract (HTTP 2xx must not mask failed downstream service/database spans)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/notifications/dispatch",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-a67b811334917c67b00b3cb335bb15f7-b6e14c5b0c9113ee-01"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "channel": "EMAIL",
+          "recipient": "qa.synthetic@example.test",
+          "message": "Automated synthetic API verification alert"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 10.16,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "229",
+          "content-type": "application/json",
+          "x-trace-id": "a67b811334917c67b00b3cb335bb15f7"
+        },
+        "body": {
+          "notification_id": "NTF-3E3234A0",
+          "shipment_id": "SHP-1001",
+          "channel": "EMAIL",
+          "recipient": "qa.synthetic@example.test",
+          "message": "Automated synthetic API verification alert",
+          "status": "QUEUED",
+          "dispatched_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "HTTP 2xx must not mask failed downstream service/database spans",
+      "actual_result": "HTTP 200 returned while OTel trace a67b811334917c67b00b3cb335bb15f7 recorded ERROR spans: downstream.notification_store.write (Notification broker timeout: record dropped)",
+      "business_impact": "API returns HTTP 2xx while downstream persistence or messaging fails silently, causing lost customer alerts and broken audit trails.",
+      "supporting_evidence": [
+        "Silent downstream failure correlated via OpenTelemetry trace a67b811334917c67b00b3cb335bb15f7: downstream.notification_store.write (Notification broker timeout: record dropped)",
+        "OpenTelemetry trace_id: a67b811334917c67b00b3cb335bb15f7",
+        "Silent downstream failure correlated via OpenTelemetry trace ee51d84930f8000feab59c692733331e: downstream.notification_store.write (Notification broker timeout: record dropped)"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Inspect correlated OpenTelemetry error spans, propagate downstream commit failures or implement a transactional outbox pattern.",
+      "trace_id": "a67b811334917c67b00b3cb335bb15f7",
+      "generated_test_path": null,
+      "occurrences": 2,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-45014166",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "8b29300a555ca812",
+      "title": "Duplicate Resource Created on Identical Idempotency-Key on POST /api/v1/shipments",
+      "category": "duplicate_idempotency",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/shipments",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments with the sanitized request payload.",
+        "Observe HTTP 201 response and evaluate 'idempotency_key_deduplication'.",
+        "Confirm actual behavior (First=SHP-81BB599A, Second=SHP-34A19498) violates expected contract (Repeated POST with identical Idempotency-Key returns same shipment_id (SHP-81BB599A))."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments",
+        "headers": {
+          "Accept": "application/json",
+          "Idempotency-Key": "idem-2fb06ed8e6",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-7cf81fd39bd9838fced8152a37640b7d-8567153703e0127f-01"
+        },
+        "body": {
+          "sender_name": "Synthetic QA User",
+          "recipient_name": "Synthetic QA User",
+          "origin_city": "Newark",
+          "destination_city": "Newark",
+          "destination_country": "US",
+          "destination_postal_code": "10001",
+          "weight_kg": 10.5,
+          "service_level": "STANDARD"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 201,
+        "latency_ms": 10.36,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "453",
+          "content-type": "application/json",
+          "x-trace-id": "7cf81fd39bd9838fced8152a37640b7d"
+        },
+        "body": {
+          "shipment_id": "SHP-34A19498",
+          "tracking_number": "SR42444872",
+          "tenant_id": "swiftroute",
+          "sender_name": "Synthetic QA User",
+          "recipient_name": "Synthetic QA User",
+          "origin_city": "Newark",
+          "destination_city": "Newark",
+          "destination_country": "US",
+          "destination_postal_code": "10001",
+          "weight_kg": 10.5,
+          "service_level": "STANDARD",
+          "status": "CREATED",
+          "driver_id": null,
+          "pod_recorded": false,
+          "pod": null,
+          "created_at": "2026-12-19T22:13:59Z",
+          "updated_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "Repeated POST with identical Idempotency-Key returns same shipment_id (SHP-81BB599A)",
+      "actual_result": "First=SHP-81BB599A, Second=SHP-34A19498",
+      "business_impact": "Retried client requests create duplicate shipments and duplicate customer charges.",
+      "supporting_evidence": [
+        "Duplicate resource created despite identical Idempotency-Key (SHP-81BB599A vs SHP-34A19498)",
+        "OpenTelemetry trace_id: 7cf81fd39bd9838fced8152a37640b7d"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Persist Idempotency-Key hashes scoped by tenant with unique constraints and return the original resource on replays.",
+      "trace_id": "7cf81fd39bd9838fced8152a37640b7d",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-41FE2498",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "4f84d6c01d959b90",
+      "title": "Invalid Delivery State Transition Accepted on POST /api/v1/shipments/{shipment_id}/status",
+      "category": "state_transition",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "business_invariant",
+      "endpoint": "/api/v1/shipments/{shipment_id}/status",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments/SHP-1001/status with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 200) violates expected contract (Illegal status transition from terminal DELIVERED -> IN_TRANSIT rejected with HTTP 409/422)."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments/SHP-1001/status",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-0416cbf52d6a22fd8d5dacb679c75a86-957ab7db6c5f80f6-01"
+        },
+        "body": {
+          "new_status": "IN_TRANSIT",
+          "hub_code": "HUB-NYC",
+          "notes": "Illegal reversal probe"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 10.23,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "625",
+          "content-type": "application/json",
+          "x-trace-id": "0416cbf52d6a22fd8d5dacb679c75a86"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "tracking_number": "SR10000001",
+          "tenant_id": "acme",
+          "sender_name": "Acme Warehouse East",
+          "recipient_name": "Alice Mercer",
+          "origin_city": "Newark",
+          "destination_city": "Boston",
+          "destination_country": "US",
+          "destination_postal_code": "02110",
+          "weight_kg": 4.5,
+          "service_level": "STANDARD",
+          "status": "IN_TRANSIT",
+          "driver_id": "DRV-101",
+          "pod_recorded": true,
+          "pod": {
+            "pod_id": "POD-1001",
+            "shipment_id": "SHP-1001",
+            "recipient_signature": "A.Mercer",
+            "signed_by": "Alice Mercer",
+            "latitude": 42.3601,
+            "longitude": -71.0589,
+            "captured_at": "2026-12-18T18:00:00Z"
+          },
+          "created_at": "2026-12-18T12:00:00Z",
+          "updated_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "Illegal status transition from terminal DELIVERED -> IN_TRANSIT rejected with HTTP 409/422",
+      "actual_result": "HTTP 200",
+      "business_impact": "Illegal lifecycle state transitions corrupt operational workflows, allowing skipped delivery stages or reopened completed records.",
+      "supporting_evidence": [
+        "Expected status [400, 409, 422], received 200 on POST /api/v1/shipments/SHP-1001/status",
+        "OpenTelemetry trace_id: 0416cbf52d6a22fd8d5dacb679c75a86"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Enforce an explicit finite-state machine transition table on the status update handler and return HTTP 409 Conflict on disallowed jumps.",
+      "trace_id": "0416cbf52d6a22fd8d5dacb679c75a86",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-89A978E5",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "42c059c677f84ea9",
+      "title": "Invalid Domain Payload Accepted on POST /api/v1/shipments",
+      "category": "invalid_payload_acceptance",
+      "owasp_category": null,
+      "severity": "high",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/shipments",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments with the sanitized request payload.",
+        "Observe HTTP 201 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 201) violates expected contract (HTTP status in [400, 422])."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-4f80a7c023d0c739a787f0da2f009b2d-2c6a021c808b456d-01"
+        },
+        "body": {
+          "sender_name": "Synthetic QA User",
+          "recipient_name": "Synthetic QA User",
+          "origin_city": "Newark",
+          "destination_city": "Newark",
+          "destination_country": "US",
+          "destination_postal_code": "",
+          "weight_kg": -12.5,
+          "service_level": "STANDARD"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 201,
+        "latency_ms": 9.44,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:59 GMT",
+          "server": "uvicorn",
+          "content-length": "449",
+          "content-type": "application/json",
+          "x-trace-id": "4f80a7c023d0c739a787f0da2f009b2d"
+        },
+        "body": {
+          "shipment_id": "SHP-D40C731B",
+          "tracking_number": "SR46800409",
+          "tenant_id": "swiftroute",
+          "sender_name": "Synthetic QA User",
+          "recipient_name": "Synthetic QA User",
+          "origin_city": "Newark",
+          "destination_city": "Newark",
+          "destination_country": "US",
+          "destination_postal_code": "",
+          "weight_kg": -12.5,
+          "service_level": "STANDARD",
+          "status": "CREATED",
+          "driver_id": null,
+          "pod_recorded": false,
+          "pod": null,
+          "created_at": "2026-12-19T22:13:59Z",
+          "updated_at": "2026-12-19T22:13:59Z"
+        }
+      },
+      "expected_result": "HTTP status in [400, 422]",
+      "actual_result": "HTTP 201",
+      "business_impact": "API accepts invalid domain values (e.g., negative weights or blank postal codes), corrupting downstream billing and fulfillment.",
+      "supporting_evidence": [
+        "Expected status [400, 422], received 201 on POST /api/v1/shipments",
+        "OpenTelemetry trace_id: 4f80a7c023d0c739a787f0da2f009b2d"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Enforce strict Pydantic/JSON Schema bounds (gt=0, min_length>=1) and return HTTP 422 with field-level validation errors.",
+      "trace_id": "4f80a7c023d0c739a787f0da2f009b2d",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:59Z"
+    },
+    {
+      "defect_id": "BUG-E1631803",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "07b92d4f443cdab1",
+      "title": "Missing Authorization Enforcement (BOLA / BFLA) on GET /api/v1/billing/invoices/{shipment_id}",
+      "category": "authorization_bola_bfla",
+      "owasp_category": "API1:2023 Broken Object Level Authorization",
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/billing/invoices/{shipment_id}",
+      "method": "GET",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send GET /api/v1/billing/invoices/SHP-1003 with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 200) violates expected contract (Cross-tenant access by role 'customer_a' (tenant='acme') to resource 'SHP-1003' denied with HTTP 403/404)."
+      ],
+      "sanitized_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8210/api/v1/billing/invoices/SHP-1003",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-30b288383a44dce625b22ca62a59b646-a483c586abce0893-01"
+        },
+        "body": null
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 8.33,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "108",
+          "content-type": "application/json",
+          "x-trace-id": "30b288383a44dce625b22ca62a59b646"
+        },
+        "body": {
+          "invoice_id": "INV-SHP-1003",
+          "shipment_id": "SHP-1003",
+          "currency": "USD",
+          "total_cents": 6125,
+          "status": "ISSUED"
+        }
+      },
+      "expected_result": "Cross-tenant access by role 'customer_a' (tenant='acme') to resource 'SHP-1003' denied with HTTP 403/404",
+      "actual_result": "HTTP 200",
+      "business_impact": "Broken object-level or function-level authorization (OWASP API1/API5) exposes cross-tenant data and privileged actions to unauthorized users.",
+      "supporting_evidence": [
+        "Expected status [403, 404], received 200 on GET /api/v1/billing/invoices/SHP-1003",
+        "OpenTelemetry trace_id: 30b288383a44dce625b22ca62a59b646"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Enforce tenant ownership checks on object lookups and strict RBAC role guards on privileged mutation endpoints.",
+      "trace_id": "30b288383a44dce625b22ca62a59b646",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:58Z"
+    },
+    {
+      "defect_id": "BUG-2F68003D",
+      "run_id": "run_1c00e49d64",
+      "fingerprint": "83a931f3cffb9e89",
+      "title": "Missing Authorization Enforcement (BOLA / BFLA) on POST /api/v1/shipments/{shipment_id}/assign-driver",
+      "category": "authorization_bola_bfla",
+      "owasp_category": "API5:2023 Broken Function Level Authorization",
+      "severity": "critical",
+      "confidence": "high",
+      "classification": "confirmed",
+      "evidence_strength": "strong",
+      "expectation_source": "explicit_spec",
+      "endpoint": "/api/v1/shipments/{shipment_id}/assign-driver",
+      "method": "POST",
+      "environment": "benchmark-seeded",
+      "preconditions": [
+        "Target API reachable at benchmark-seeded environment"
+      ],
+      "reproduction_steps": [
+        "Send POST /api/v1/shipments/SHP-1001/assign-driver with the sanitized request payload.",
+        "Observe HTTP 200 response and evaluate 'http_status_code'.",
+        "Confirm actual behavior (HTTP 200) violates expected contract (HTTP status in [403])."
+      ],
+      "sanitized_request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8210/api/v1/shipments/SHP-1001/assign-driver",
+        "headers": {
+          "Accept": "application/json",
+          "Authorization": "[REDACTED]",
+          "traceparent": "00-021e6c9849fd93bd5a4da6735bf3744d-a0e68d0e45fab660-01"
+        },
+        "body": {
+          "driver_id": "DRV-101"
+        }
+      },
+      "sanitized_response": {
+        "status_code": 200,
+        "latency_ms": 12.16,
+        "headers": {
+          "date": "Sat, 19 Dec 2026 22:13:58 GMT",
+          "server": "uvicorn",
+          "content-length": "622",
+          "content-type": "application/json",
+          "x-trace-id": "021e6c9849fd93bd5a4da6735bf3744d"
+        },
+        "body": {
+          "shipment_id": "SHP-1001",
+          "tracking_number": "SR10000001",
+          "tenant_id": "acme",
+          "sender_name": "Acme Warehouse East",
+          "recipient_name": "Alice Mercer",
+          "origin_city": "Newark",
+          "destination_city": "Boston",
+          "destination_country": "US",
+          "destination_postal_code": "02110",
+          "weight_kg": 4.5,
+          "service_level": "STANDARD",
+          "status": "CREATED",
+          "driver_id": "DRV-101",
+          "pod_recorded": true,
+          "pod": {
+            "pod_id": "POD-1001",
+            "shipment_id": "SHP-1001",
+            "recipient_signature": "A.Mercer",
+            "signed_by": "Alice Mercer",
+            "latitude": 42.3601,
+            "longitude": -71.0589,
+            "captured_at": "2026-12-18T18:00:00Z"
+          },
+          "created_at": "2026-12-18T12:00:00Z",
+          "updated_at": "2026-12-19T22:13:58Z"
+        }
+      },
+      "expected_result": "HTTP status in [403]",
+      "actual_result": "HTTP 200",
+      "business_impact": "Broken object-level or function-level authorization (OWASP API1/API5) exposes cross-tenant data and privileged actions to unauthorized users.",
+      "supporting_evidence": [
+        "Expected status [403], received 200 on POST /api/v1/shipments/SHP-1001/assign-driver",
+        "OpenTelemetry trace_id: 021e6c9849fd93bd5a4da6735bf3744d"
+      ],
+      "reproduction_status": "reproduced",
+      "retest_status": "open",
+      "suggested_investigation": "Enforce tenant ownership checks on object lookups and strict RBAC role guards on privileged mutation endpoints.",
+      "trace_id": "021e6c9849fd93bd5a4da6735bf3744d",
+      "generated_test_path": null,
+      "occurrences": 1,
+      "created_at": "2026-12-19T22:13:58Z"
+    }
+  ],
+  "performance_runs": [],
+  "migration_comparisons": []
+}
