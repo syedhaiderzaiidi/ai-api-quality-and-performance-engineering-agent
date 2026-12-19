@@ -603,6 +603,14 @@ class AutonomousAPIOrchestrator:
         )
 
         checks: list[ValidationCheckResult] = []
+        if rec.error is not None or rec.status_code == 0:
+            # Transport/TLS/DNS failure is an environment error, never a confirmed product defect
+            rec.passed = False
+            executions.append(rec)
+            self.store.save_execution(rec)
+            memory.record_outcome(sc.endpoint_id, False, f"Transport error on {sc.method} {resolved_path}: {rec.error}")
+            return passed, failed + 1
+
         if "status" in sc.validation_checks:
             cat = sc.category if sc.category != "positive" else "status_code"
             sev = Severity.CRITICAL if sc.owasp_category else Severity.HIGH

@@ -14,6 +14,7 @@ def utc_now_iso() -> str:
 
 
 class TestingMode(str, Enum):
+    __test__ = False
     SMOKE = "smoke"
     EXPLORATORY = "exploratory"
     CONTRACT = "contract"

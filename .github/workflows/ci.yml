@@ -1,0 +1,56 @@
+name: AI API Quality & Performance Engineering CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests-and-benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        run: |
+          uv venv
+          uv pip install -e ".[dev,providers]"
+      - name: Run architecture isolation & pytest suite
+        run: .venv/bin/pytest -v
+
+  playwright-regression-zero-ai:
+    runs-on: ubuntu-latest
+    needs: backend-tests-and-benchmarks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Start Clean Logistics API & Run Generated Playwright Regression Suite (Zero AI)
+        run: |
+          uv venv
+          uv pip install -e .
+          BENCHMARK_MODE=clean .venv/bin/uvicorn benchmark_api.app:app --host 127.0.0.1 --port 8200 &
+          sleep 3
+          cd regression_suite
+          npm ci || npm install
+          API_BASE_URL=http://127.0.0.1:8200 npx playwright test
+
+  dashboard-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build Next.js Enterprise Dashboard
+        working-directory: dashboard
+        run: |
+          npm ci || npm install
+          npm run build

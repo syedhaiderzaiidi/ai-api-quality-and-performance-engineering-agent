@@ -1,0 +1,28 @@
+services:
+  logistics-benchmark-seeded:
+    build: .
+    environment:
+      - BENCHMARK_MODE=seeded
+    command: ["uvicorn", "benchmark_api.app:app", "--host", "0.0.0.0", "--port", "8200"]
+    ports:
+      - "8200:8200"
+
+  logistics-benchmark-clean:
+    build: .
+    environment:
+      - BENCHMARK_MODE=clean
+    command: ["uvicorn", "benchmark_api.app:app", "--host", "0.0.0.0", "--port", "8201"]
+    ports:
+      - "8201:8201"
+
+  control-plane:
+    build: .
+    environment:
+      - AI_PROVIDER=deterministic
+      - ALLOWED_HOSTS=localhost,127.0.0.1,logistics-benchmark-seeded,logistics-benchmark-clean
+    command: ["uvicorn", "api_qa_agent.server.app:app", "--host", "0.0.0.0", "--port", "8100"]
+    ports:
+      - "8100:8100"
+    depends_on:
+      - logistics-benchmark-seeded
+      - logistics-benchmark-clean
