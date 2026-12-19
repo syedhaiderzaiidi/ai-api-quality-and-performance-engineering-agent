@@ -4,11 +4,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
+  Briefcase,
   Bug,
   Compass,
   FileCode2,
   Gauge,
   GitCompare,
+  Layers,
   LayoutDashboard,
   RefreshCw,
   ShieldCheck,
@@ -22,12 +24,15 @@ import {
   OverviewData,
   PerformanceRunResult,
   RunSummary,
+  SystemStackInfo,
   apiFetch,
 } from "@/lib/api";
 import { ApiExplorerView, DefectCenterView, LiveExecutionView, OverviewView } from "./ViewsCore";
 import { BenchmarkingView, MigrationView, PerformanceView, RegressionSuiteView } from "./ViewsEngineering";
+import { ExecutiveSummaryView, TechStackView } from "./ViewsExecutive";
 
 type TabId =
+  | "executive"
   | "overview"
   | "live"
   | "explorer"
@@ -35,9 +40,11 @@ type TabId =
   | "regression"
   | "performance"
   | "migration"
-  | "benchmarks";
+  | "benchmarks"
+  | "stack";
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "executive", label: "Executive Summary", icon: Briefcase },
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "live", label: "Live Execution", icon: Activity },
   { id: "explorer", label: "API Explorer", icon: Compass },
@@ -46,10 +53,11 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ c
   { id: "performance", label: "Performance (k6)", icon: Gauge },
   { id: "migration", label: "Migration (oasdiff)", icon: GitCompare },
   { id: "benchmarks", label: "AI Benchmarking", icon: BarChart3 },
+  { id: "stack", label: "Tech Stack & Tools", icon: Layers },
 ];
 
 export default function DashboardShell() {
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>("executive");
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [selectedRun, setSelectedRun] = useState<RunSummary | null>(null);
@@ -61,6 +69,7 @@ export default function DashboardShell() {
   const [benchmarks, setBenchmarks] = useState<EvaluationScorecard[]>([]);
   const [regFiles, setRegFiles] = useState<Array<{ path: string; content: string }>>([]);
   const [regLastExec, setRegLastExec] = useState<Record<string, unknown> | null>(null);
+  const [stackInfo, setStackInfo] = useState<SystemStackInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [connError, setConnError] = useState<string | null>(null);
 
@@ -85,7 +94,7 @@ export default function DashboardShell() {
     setLoading(true);
     setConnError(null);
     try {
-      const [ov, perf, mig, evals, reg] = await Promise.all([
+      const [ov, perf, mig, evals, reg, stk] = await Promise.all([
         apiFetch<OverviewData>("/api/overview"),
         apiFetch<PerformanceRunResult[]>("/api/performance"),
         apiFetch<MigrationComparisonResult[]>("/api/migration"),
@@ -93,6 +102,7 @@ export default function DashboardShell() {
         apiFetch<{ files: Array<{ path: string; content: string }>; last_execution: Record<string, unknown> | null }>(
           "/api/regression/files"
         ),
+        apiFetch<SystemStackInfo>("/api/system/stack"),
       ]);
       setOverview(ov);
       setPerfRuns(perf);
@@ -100,6 +110,7 @@ export default function DashboardShell() {
       setBenchmarks(evals);
       setRegFiles(reg.files || []);
       setRegLastExec(reg.last_execution || null);
+      setStackInfo(stk);
 
       const defaultRun =
         selectedRunId ||
@@ -221,6 +232,17 @@ export default function DashboardShell() {
             </div>
           )}
 
+          {tab === "executive" && (
+            <ExecutiveSummaryView
+              overview={overview}
+              selectedRun={selectedRun}
+              defects={defects}
+              perfRuns={perfRuns}
+              migrations={migrations}
+              regLastExec={regLastExec}
+              onNavigate={(target) => setTab(target)}
+            />
+          )}
           {tab === "overview" && (
             <OverviewView
               overview={overview}
@@ -250,6 +272,7 @@ export default function DashboardShell() {
           {tab === "performance" && <PerformanceView runs={perfRuns} />}
           {tab === "migration" && <MigrationView comparisons={migrations} />}
           {tab === "benchmarks" && <BenchmarkingView evaluations={benchmarks} />}
+          {tab === "stack" && <TechStackView stack={stackInfo} />}
         </div>
       </main>
     </div>

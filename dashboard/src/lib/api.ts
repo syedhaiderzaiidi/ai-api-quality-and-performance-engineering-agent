@@ -202,6 +202,20 @@ export interface EvaluationScorecard {
   created_at: string;
 }
 
+export interface StackComponent {
+  name: string;
+  category: string;
+  version: string;
+  license: string;
+  status: string;
+  purpose: string;
+}
+
+export interface SystemStackInfo {
+  runtime: string;
+  components: StackComponent[];
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,

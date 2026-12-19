@@ -370,6 +370,128 @@ def create_server(db_path: str | None = None, regression_dir: str = "regression_
     async def list_audit(run_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         return store.get_audit_logs(run_id=run_id, limit=limit)
 
+    @app.get("/api/system/stack")
+    async def get_system_stack() -> dict[str, Any]:
+        import importlib.metadata
+        import platform
+        import subprocess
+        from api_qa_agent.migration.comparator import find_oasdiff_binary
+        from api_qa_agent.performance.k6_runner import find_k6_binary
+
+        def _pkg_ver(name: str) -> str:
+            try:
+                return importlib.metadata.version(name)
+            except Exception:
+                return "installed"
+
+        k6_bin = find_k6_binary()
+        k6_ver = "Fallback (Python Async)"
+        if k6_bin:
+            try:
+                out = subprocess.run([k6_bin, "version"], capture_output=True, text=True, timeout=5).stdout.strip()
+                k6_ver = out.splitlines()[0] if out else "installed"
+            except Exception:
+                k6_ver = "installed"
+
+        oas_bin = find_oasdiff_binary()
+        oas_ver = "Fallback (Python Diff)"
+        if oas_bin:
+            try:
+                out = subprocess.run([oas_bin, "--version"], capture_output=True, text=True, timeout=5).stdout.strip()
+                oas_ver = out.splitlines()[0] if out else "installed"
+            except Exception:
+                oas_ver = "installed"
+
+        gemini_ready = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+        claude_ready = bool(os.environ.get("ANTHROPIC_API_KEY"))
+        openai_ready = bool(os.environ.get("OPENAI_API_KEY"))
+
+        return {
+            "runtime": f"Python {platform.python_version()} ({platform.system()})",
+            "components": [
+                {
+                    "name": "Google ADK (adk-python)",
+                    "category": "AI Orchestration",
+                    "version": _pkg_ver("google-adk"),
+                    "license": "Apache 2.0",
+                    "status": "Active (Key Configured)" if gemini_ready else "Ready (Deterministic Active)",
+                    "purpose": "Multi-agent orchestration framework and native Google Gemini integration behind the pluggable AI provider layer.",
+                },
+                {
+                    "name": "Multi-Provider AI Layer",
+                    "category": "AI Orchestration",
+                    "version": f"Gemini / Claude ({_pkg_ver('anthropic')}) / OpenAI ({_pkg_ver('openai')}) / Ollama",
+                    "license": "MIT / Apache 2.0",
+                    "status": "Active" if (gemini_ready or claude_ready or openai_ready) else "Deterministic Baseline ($0)",
+                    "purpose": "Allows seamless switching across Gemini, Claude, OpenAI, local Ollama, and zero-cost Deterministic baseline with pre-flight budget caps.",
+                },
+                {
+                    "name": "Schemathesis",
+                    "category": "Contract & Schema Testing",
+                    "version": _pkg_ver("schemathesis"),
+                    "license": "MIT",
+                    "status": "Active",
+                    "purpose": "Automated OpenAPI 3.x contract validation, property-based fuzzing, and negative schema testing powered by Hypothesis.",
+                },
+                {
+                    "name": "Grafana k6",
+                    "category": "Performance Engineering",
+                    "version": k6_ver,
+                    "license": "AGPL-3.0 (External CLI)",
+                    "status": "Active" if k6_bin else "Fallback Mode",
+                    "purpose": "Executes baseline, load, stress, spike, and endurance performance tests measuring P50/P95/P99 latency, throughput (RPS), error rate, and regressions.",
+                },
+                {
+                    "name": "oasdiff",
+                    "category": "API Migration & Parity",
+                    "version": oas_ver,
+                    "license": "Apache 2.0",
+                    "status": "Active" if oas_bin else "Fallback Mode",
+                    "purpose": "Detects OpenAPI breaking changes and specification diffs between legacy and replacement API environments alongside runtime payload parity checks.",
+                },
+                {
+                    "name": "Microsoft Playwright",
+                    "category": "Zero-AI Regression Suite",
+                    "version": "@playwright/test 1.50+",
+                    "license": "Apache 2.0",
+                    "status": "Active",
+                    "purpose": "Runs generated TypeScript API regression tests deterministically in CI/CD via APIRequestContext at $0 AI operating cost.",
+                },
+                {
+                    "name": "OpenTelemetry SDK",
+                    "category": "Observability & Tracing",
+                    "version": _pkg_ver("opentelemetry-sdk"),
+                    "license": "Apache 2.0",
+                    "status": "Active",
+                    "purpose": "Propagates W3C traceparent headers and correlates server-side distributed spans to catch silent downstream failures behind HTTP 200 responses.",
+                },
+                {
+                    "name": "FastAPI & Pydantic v2",
+                    "category": "Backend & Benchmark API",
+                    "version": f"FastAPI {_pkg_ver('fastapi')} / Pydantic {_pkg_ver('pydantic')}",
+                    "license": "MIT",
+                    "status": "Active",
+                    "purpose": "Powers both the Control Plane REST/SSE server and the isolated Logistics & Package Delivery benchmark API.",
+                },
+                {
+                    "name": "Next.js, React, Tailwind & Recharts",
+                    "category": "Enterprise Dashboard",
+                    "version": "Next.js 15 / React 19 / Tailwind v4",
+                    "license": "MIT",
+                    "status": "Active",
+                    "purpose": "Renders live executive summaries, SSE execution timelines, defect triage, k6 performance charts, and benchmark comparisons.",
+                },
+                {
+                    "name": "SQLite & ReportLab",
+                    "category": "Storage & Reporting",
+                    "version": f"SQLite 3 / ReportLab {_pkg_ver('reportlab')}",
+                    "license": "Public Domain / BSD",
+                    "status": "Active",
+                    "purpose": "Stores execution history, defect records, performance runs, and audit logs locally; exports sanitized HTML, PDF, JSON, CSV, Markdown, and Jira reports.",
+                },
+            ],
+        }
+
     return app
 
 
