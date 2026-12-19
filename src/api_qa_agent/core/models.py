@@ -284,6 +284,11 @@ class RunConfig(BaseModel):
     telemetry_base_url: str | None = None
     run_schemathesis: bool = True
     run_performance_check: bool = True
+    custom_instructions: str = ""
+    focus_paths: list[str] = Field(default_factory=list)
+    exclude_paths: list[str] = Field(default_factory=list)
+    custom_headers: dict[str, str] = Field(default_factory=dict)
+    custom_assertions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class RunSummary(BaseModel):

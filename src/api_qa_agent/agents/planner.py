@@ -126,19 +126,28 @@ class TestPlanningAgent:
         available_roles: list[str] | None = None,
         read_only: bool = False,
         allow_destructive: bool = False,
+        focus_paths: list[str] | None = None,
+        exclude_paths: list[str] | None = None,
     ) -> list[TestScenario]:
+        from api_qa_agent.agents.customizations import endpoint_matches_filters
+
         scenarios: list[TestScenario] = []
         roles = available_roles or ["default"]
         ep_by_path: dict[tuple[str, str], EndpointSpec] = {(e.method, e.path): e for e in endpoints}
 
-        # Filter endpoints based on safety flags
+        # Filter endpoints based on safety flags and user customizations
         eligible = [
             e
             for e in endpoints
             if not (read_only and e.method in ("POST", "PUT", "PATCH", "DELETE"))
             and not (e.is_destructive and not allow_destructive)
             and "auth/login" not in e.path.lower()
+            and not (exclude_paths and endpoint_matches_filters(e.path, e.tags, exclude_paths))
         ]
+        if focus_paths:
+            focused = [e for e in eligible if endpoint_matches_filters(e.path, e.tags, focus_paths)]
+            if focused:
+                eligible = focused
 
         # Smoke mode: fast positive health + read probes
         if mode == TestingMode.SMOKE:

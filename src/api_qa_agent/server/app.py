@@ -35,6 +35,11 @@ class RetestUpdateRequest(BaseModel):
     retest_status: str = Field(..., pattern="^(open|in_progress|fixed|verified|wont_fix)$")
 
 
+class ChatPreviewRequest(BaseModel):
+    message: str
+    current_instructions: str = ""
+
+
 class PerformanceTriggerRequest(BaseModel):
     run_id: str | None = None
     target_base_url: str = "http://127.0.0.1:8200"
@@ -369,6 +374,27 @@ def create_server(db_path: str | None = None, regression_dir: str = "regression_
     @app.get("/api/audit")
     async def list_audit(run_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         return store.get_audit_logs(run_id=run_id, limit=limit)
+
+    @app.post("/api/chat/preview")
+    async def preview_chat_customizations(payload: ChatPreviewRequest) -> dict[str, Any]:
+        from api_qa_agent.agents.customizations import parse_user_instructions
+
+        combined = "\n".join(p for p in [payload.current_instructions.strip(), payload.message.strip()] if p)
+        parsed = parse_user_instructions(combined)
+        reply = (
+            "Got it — I updated your exploratory test plan with these active customizations:\n"
+            + "\n".join(f"• {n}" for n in parsed.summary_notes)
+        )
+        return {
+            "reply": reply,
+            "combined_instructions": combined,
+            "focus_paths": parsed.focus_paths,
+            "exclude_paths": parsed.exclude_paths,
+            "latency_threshold_ms": parsed.latency_threshold_ms,
+            "custom_assertions": parsed.custom_assertions,
+            "enforce_read_only": parsed.enforce_read_only,
+            "summary_notes": parsed.summary_notes,
+        }
 
     @app.get("/api/system/stack")
     async def get_system_stack() -> dict[str, Any]:

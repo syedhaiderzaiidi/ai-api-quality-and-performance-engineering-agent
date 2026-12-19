@@ -10,6 +10,7 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
+from api_qa_agent.agents.customizations import evaluate_custom_assertion, parse_user_instructions
 from api_qa_agent.agents.discovery import APIDiscoveryAgent
 from api_qa_agent.agents.executor import APIExecutionAgent
 from api_qa_agent.agents.investigator import DefectInvestigationAgent
@@ -88,9 +89,17 @@ class AutonomousAPIOrchestrator:
         redactor = SecretRedactor()
         memory = ExecutionMemory()
 
+        # Parse natural-language user customizations (never weakens safety policy!)
+        parsed_custom = parse_user_instructions(config.custom_instructions)
+        eff_read_only = config.read_only or parsed_custom.enforce_read_only
+        eff_focus = list(dict.fromkeys([*config.focus_paths, *parsed_custom.focus_paths]))
+        eff_exclude = list(dict.fromkeys([*config.exclude_paths, *parsed_custom.exclude_paths]))
+        eff_assertions = [*config.custom_assertions, *parsed_custom.custom_assertions]
+        eff_latency_ms = parsed_custom.latency_threshold_ms or config.response_time_threshold_ms
+
         policy = SafetyPolicy(
             allowed_hosts=config.allowed_hosts,
-            read_only=config.read_only,
+            read_only=eff_read_only,
             allow_destructive=config.allow_destructive,
             rate_limit_rps=config.rate_limit_rps,
             max_concurrency=config.max_concurrency,
@@ -100,7 +109,7 @@ class AutonomousAPIOrchestrator:
         provider = create_provider(config.provider, model_name=config.model_name, budget=budget)
         discovery = APIDiscoveryAgent(policy=policy, http_client=self._http_client)
         planner = TestPlanningAgent()
-        validator = ValidationAgent(latency_threshold_ms=config.response_time_threshold_ms)
+        validator = ValidationAgent(latency_threshold_ms=eff_latency_ms)
         investigator = DefectInvestigationAgent(run_id=run_id, environment=config.environment, provider=provider)
         correlator = OTelTraceCorrelator(
             telemetry_base_url=config.telemetry_base_url or config.target_base_url,
@@ -172,18 +181,33 @@ class AutonomousAPIOrchestrator:
 
             # Phase C: Risk-based Planning (+ optional live AI exploratory scenario enrichment)
             await self._emit(run_id, "phase", {"phase": "planning", "message": "Generating risk-based API test plan"})
+            if config.custom_instructions or eff_focus or eff_exclude or eff_assertions:
+                await self._emit(
+                    run_id,
+                    "decision",
+                    {
+                        "message": "Applied user customizations: " + " ".join(parsed_custom.summary_notes),
+                        "focus_paths": eff_focus,
+                        "exclude_paths": eff_exclude,
+                    },
+                )
             scenarios = planner.build_plan(
                 endpoints=endpoints,
                 mode=config.mode,
                 memory_ids=memory.extracted_ids,
                 available_roles=list(memory.tokens_by_role.keys()) or list(config.credentials.keys()),
-                read_only=config.read_only,
+                read_only=eff_read_only,
                 allow_destructive=config.allow_destructive,
+                focus_paths=eff_focus,
+                exclude_paths=eff_exclude,
             )
 
             if provider.is_live:
                 try:
-                    ai_res = await provider.suggest_additional_scenarios(endpoints, scenarios, memory.compact_context())
+                    ctx = memory.compact_context()
+                    if config.custom_instructions:
+                        ctx["user_custom_instructions"] = config.custom_instructions
+                    ai_res = await provider.suggest_additional_scenarios(endpoints, scenarios, ctx)
                     if isinstance(ai_res.data, list):
                         scenarios.extend(ai_res.data)
                         await self._emit(
@@ -228,6 +252,7 @@ class AutonomousAPIOrchestrator:
                         memory=memory,
                         executions=executions,
                         config=config,
+                        custom_assertions=eff_assertions,
                     )
                     passed_checks += p_inc
                     failed_checks += f_inc
@@ -331,6 +356,7 @@ class AutonomousAPIOrchestrator:
         memory: ExecutionMemory,
         executions: list[HttpExecutionRecord],
         config: RunConfig,
+        custom_assertions: list[dict[str, Any]] | None = None,
     ) -> tuple[int, int]:
         passed = 0
         failed = 0
@@ -591,12 +617,13 @@ class AutonomousAPIOrchestrator:
         if body is None and ep_spec and ep_spec.request_schema and sc.category == "positive":
             body = synthesize_payload(ep_spec.request_schema, memory.extracted_ids)
 
+        merged_headers = {**config.custom_headers, **sc.headers}
         rec = await executor.execute_request(
             scenario_id=sc.id,
             scenario_name=sc.name,
             method=sc.method,
             path=resolved_path,
-            headers=sc.headers,
+            headers=merged_headers,
             query_params=sc.query_params,
             body=body,
             role=sc.role,
@@ -639,6 +666,23 @@ class AutonomousAPIOrchestrator:
                 checks.append(o_chk)
         if "filtering_status" in sc.validation_checks:
             checks.append(validator.validate_filtering(rec, "status", sc.query_params.get("status")))
+        if custom_assertions and 200 <= rec.status_code < 300:
+            for rule in custom_assertions:
+                ok_r, desc_r = evaluate_custom_assertion(rec.sanitized_response_body, rule)
+                if desc_r:
+                    checks.append(
+                        ValidationCheckResult(
+                            check_name=f"custom_rule_{rule.get('field', 'expr')}",
+                            passed=ok_r,
+                            evidence_strength=EvidenceStrength.STRONG,
+                            expectation_source=ExpectationSource.EXPLICIT_SPEC,
+                            expected=f"{rule.get('field')} {rule.get('op')} {rule.get('value')}",
+                            actual=desc_r,
+                            details="" if ok_r else f"Custom user assertion failed: {desc_r}",
+                            category="business_logic",
+                            severity_hint=Severity.HIGH,
+                        )
+                    )
 
         rec.validation_results.extend(checks)
         rec.passed = all(c.passed for c in checks) and rec.error is None

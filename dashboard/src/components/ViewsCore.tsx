@@ -4,15 +4,22 @@ import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  Bot,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cpu,
   Download,
   Lock,
+  MessageSquare,
   Play,
+  Send,
   ShieldAlert,
+  Sliders,
   Square,
   Target,
+  Trash2,
   Unlock,
 } from "lucide-react";
 import {
@@ -230,6 +237,82 @@ export function LiveExecutionView({
   const [events, setEvents] = useState<Array<Record<string, unknown>>>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // Agent Chat & Customizations state (optional layer on top of standard Live Execution)
+  const [showChatPanel, setShowChatPanel] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "agent"; text: string }>>([
+    {
+      role: "agent",
+      text: "Tell me what you want to customize for this exploratory API run — focus endpoints, skip paths, latency limits, or custom business rules. All code-enforced safety guardrails stay active.",
+    },
+  ]);
+  const [customInstructions, setCustomInstructions] = useState("");
+  const [focusPaths, setFocusPaths] = useState<string[]>([]);
+  const [excludePaths, setExcludePaths] = useState<string[]>([]);
+  const [customAssertions, setCustomAssertions] = useState<Array<Record<string, unknown>>>([]);
+  const [latencyThresholdMs, setLatencyThresholdMs] = useState<number>(500);
+  const [openapiUrl, setOpenapiUrl] = useState("");
+  const [customHeadersText, setCustomHeadersText] = useState("");
+  const [authEmail, setAuthEmail] = useState("dispatcher@swiftroute.test");
+  const [authPassword, setAuthPassword] = useState("dispatch123");
+
+  const quickPrompts = [
+    "Focus on billing and international customs; skip notifications",
+    "Verify latency stays under 150ms and never returns total_cents <= 0",
+    "Read-only check focusing on shipments and tracking only",
+  ];
+
+  const sendChatMessage = async (overrideText?: string) => {
+    const msg = (overrideText ?? chatInput).trim();
+    if (!msg || chatBusy) return;
+    setChatInput("");
+    setChatMessages((prev) => [...prev, { role: "user", text: msg }]);
+    setChatBusy(true);
+    try {
+      const res = await apiFetch<{
+        reply: string;
+        combined_instructions: string;
+        focus_paths: string[];
+        exclude_paths: string[];
+        latency_threshold_ms: number | null;
+        custom_assertions: Array<Record<string, unknown>>;
+        enforce_read_only: boolean;
+      }>("/api/chat/preview", {
+        method: "POST",
+        body: JSON.stringify({ message: msg, current_instructions: customInstructions }),
+      });
+      setCustomInstructions(res.combined_instructions);
+      setFocusPaths(res.focus_paths);
+      setExcludePaths(res.exclude_paths);
+      setCustomAssertions(res.custom_assertions);
+      if (res.latency_threshold_ms) setLatencyThresholdMs(res.latency_threshold_ms);
+      if (res.enforce_read_only) setReadOnly(true);
+      setChatMessages((prev) => [...prev, { role: "agent", text: res.reply }]);
+    } catch (e) {
+      setChatMessages((prev) => [...prev, { role: "agent", text: `Unable to parse instructions: ${String(e)}` }]);
+    } finally {
+      setChatBusy(false);
+    }
+  };
+
+  const clearCustomizations = () => {
+    setCustomInstructions("");
+    setFocusPaths([]);
+    setExcludePaths([]);
+    setCustomAssertions([]);
+    setLatencyThresholdMs(500);
+    setOpenapiUrl("");
+    setCustomHeadersText("");
+    setChatMessages([
+      {
+        role: "agent",
+        text: "Customizations cleared. You can run the standard full exploratory suite or type new instructions anytime.",
+      },
+    ]);
+  };
+
   useEffect(() => {
     if (!activeRunId) return;
     const es = new EventSource(`${API_BASE}/api/runs/${activeRunId}/events`);
@@ -256,18 +339,39 @@ export function LiveExecutionView({
   const startLiveRun = async () => {
     setError(null);
     setEvents([]);
+    let parsedHeaders: Record<string, string> = {};
+    if (customHeadersText.trim()) {
+      try {
+        parsedHeaders = JSON.parse(customHeadersText);
+      } catch {
+        setError("Custom Headers must be valid JSON (e.g. {\"X-Env\": \"staging\"}).");
+        return;
+      }
+    }
     try {
       const host = new URL(targetUrl).hostname;
+      const creds: Record<string, Record<string, string>> = {};
+      if (authEmail.trim() && authPassword.trim()) {
+        creds.dispatcher = { email: authEmail.trim(), password: authPassword.trim() };
+      }
       const res = await apiFetch<{ run_id: string }>("/api/runs", {
         method: "POST",
         body: JSON.stringify({
           target_base_url: targetUrl,
+          openapi_url: openapiUrl.trim() || null,
           mode,
           provider,
           environment: "live-dashboard",
           allowed_hosts: Array.from(new Set(["localhost", "127.0.0.1", host])),
           read_only: readOnly,
           max_requests: maxRequests,
+          response_time_threshold_ms: latencyThresholdMs,
+          credentials: creds,
+          custom_instructions: customInstructions,
+          focus_paths: focusPaths,
+          exclude_paths: excludePaths,
+          custom_headers: parsedHeaders,
+          custom_assertions: customAssertions,
           run_schemathesis: false,
         }),
       });
@@ -371,6 +475,187 @@ export function LiveExecutionView({
           </div>
         </div>
         {error && <div className="mt-3 text-xs text-rose-400 bg-rose-950/40 border border-rose-800 rounded p-2">{error}</div>}
+      </div>
+
+      {/* Optional Agent Chat & Custom Test Instructions Panel */}
+      <div className="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden">
+        <div
+          onClick={() => setShowChatPanel((v) => !v)}
+          className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between cursor-pointer hover:bg-slate-800/30"
+        >
+          <div className="flex items-center gap-2.5">
+            <MessageSquare className="w-4 h-4 text-sky-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">
+                Agent Chat &amp; Custom Test Instructions <span className="text-[11px] font-normal text-slate-400">(Optional)</span>
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Give plain-English QA goals, focus/skip rules, latency SLOs, or custom OpenAPI &amp; header overrides.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {(focusPaths.length > 0 || excludePaths.length > 0 || customAssertions.length > 0 || customInstructions) && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] bg-sky-500/20 text-sky-300 border border-sky-500/40">
+                Customizations Active
+              </span>
+            )}
+            {showChatPanel ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+          </div>
+        </div>
+
+        {showChatPanel && (
+          <div className="p-5 space-y-4">
+            {/* Chat conversation log */}
+            <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2.5 text-xs">
+              {chatMessages.map((m, idx) => (
+                <div key={idx} className={`flex gap-2.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  {m.role === "agent" && <Bot className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />}
+                  <div
+                    className={`rounded-lg px-3 py-2 max-w-[85%] whitespace-pre-line ${
+                      m.role === "user"
+                        ? "bg-sky-600/25 border border-sky-500/40 text-sky-100"
+                        : "bg-slate-900 border border-slate-800 text-slate-200"
+                    }`}
+                  >
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Quick prompt suggestions */}
+            <div className="flex flex-wrap gap-2">
+              {quickPrompts.map((qp) => (
+                <button
+                  key={qp}
+                  type="button"
+                  onClick={() => sendChatMessage(qp)}
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition-colors"
+                >
+                  + {qp}
+                </button>
+              ))}
+            </div>
+
+            {/* Chat Input Box */}
+            <div className="flex gap-2">
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") sendChatMessage();
+                }}
+                placeholder='e.g. "Focus on billing and international customs; skip notifications; latency under 150ms"'
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+              />
+              <button
+                type="button"
+                onClick={() => sendChatMessage()}
+                disabled={chatBusy || !chatInput.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-xs font-semibold text-white"
+              >
+                <Send className="w-3.5 h-3.5" /> Apply
+              </button>
+              <button
+                type="button"
+                onClick={clearCustomizations}
+                title="Clear all customizations"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Reset
+              </button>
+            </div>
+
+            {/* Active Customization Pills */}
+            {(focusPaths.length > 0 || excludePaths.length > 0 || customAssertions.length > 0 || latencyThresholdMs !== 500) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1">
+                <span className="text-slate-400">Active Plan Overrides:</span>
+                {focusPaths.map((fp) => (
+                  <span key={`f-${fp}`} className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    Focus: {fp}
+                  </span>
+                ))}
+                {excludePaths.map((ep) => (
+                  <span key={`e-${ep}`} className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                    Skip: {ep}
+                  </span>
+                ))}
+                {latencyThresholdMs !== 500 && (
+                  <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    Latency SLO &lt;= {latencyThresholdMs}ms
+                  </span>
+                )}
+                {customAssertions.map((a, i) => (
+                  <span key={`a-${i}`} className="px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/30">
+                    Rule: {String(a.field)} {String(a.op)} {String(a.value)}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Advanced Spec / Headers / Credentials Toggle */}
+            <div className="pt-2 border-t border-slate-800/70">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                {showAdvanced ? "Hide" : "Show"} Advanced Spec, Headers &amp; Auth Overrides
+              </button>
+
+              {showAdvanced && (
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <label className="block text-slate-400 mb-1">Custom OpenAPI Spec URL</label>
+                    <input
+                      value={openapiUrl}
+                      onChange={(e) => setOpenapiUrl(e.target.value)}
+                      placeholder="Auto-detect /openapi.json"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Latency Threshold (ms)</label>
+                    <input
+                      type="number"
+                      value={latencyThresholdMs}
+                      onChange={(e) => setLatencyThresholdMs(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Auth Login Email</label>
+                    <input
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Auth Password (Redacted)</label>
+                    <input
+                      type="password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+                    />
+                  </div>
+                  <div className="md:col-span-2 lg:col-span-4">
+                    <label className="block text-slate-400 mb-1">Custom HTTP Headers (JSON object)</label>
+                    <input
+                      value={customHeadersText}
+                      onChange={(e) => setCustomHeadersText(e.target.value)}
+                      placeholder='{"X-Custom-Tenant": "qa-sandbox"}'
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

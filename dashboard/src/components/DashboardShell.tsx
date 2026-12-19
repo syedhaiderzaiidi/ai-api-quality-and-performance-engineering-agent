@@ -53,6 +53,9 @@ const NAV_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ c
   { id: "performance", label: "Performance (k6)", icon: Gauge },
   { id: "migration", label: "Migration (oasdiff)", icon: GitCompare },
   { id: "benchmarks", label: "AI Benchmarking", icon: BarChart3 },
+];
+
+const PLATFORM_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "stack", label: "Tech Stack & Tools", icon: Layers },
 ];
 
@@ -178,12 +181,37 @@ export default function DashboardShell() {
           })}
         </nav>
 
-        <div className="mt-auto p-4 border-t border-slate-800/80 hidden md:block text-[11px] text-slate-500 space-y-1">
-          <div className="flex items-center gap-1.5 text-emerald-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Live SQLite Control Plane
+        <div className="mt-auto border-t border-slate-800/80 p-3 space-y-3">
+          <div>
+            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+              Platform
+            </div>
+            {PLATFORM_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div>Google ADK · Schemathesis · k6 · oasdiff · OTel</div>
+          <div className="px-3 pt-2 border-t border-slate-800/60 hidden md:block text-[11px] text-slate-500 space-y-1">
+            <div className="flex items-center gap-1.5 text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live SQLite Control Plane
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -192,7 +220,7 @@ export default function DashboardShell() {
         <header className="px-6 py-4 border-b border-slate-800/80 bg-[#0d1322]/70 backdrop-blur flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-lg font-semibold text-slate-100">
-              {NAV_ITEMS.find((n) => n.id === tab)?.label}
+              {[...NAV_ITEMS, ...PLATFORM_ITEMS].find((n) => n.id === tab)?.label}
             </h1>
             <p className="text-xs text-slate-400">
               {selectedRun
