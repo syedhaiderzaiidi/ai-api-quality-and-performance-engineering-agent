@@ -1,0 +1,257 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  BarChart3,
+  Bug,
+  Compass,
+  FileCode2,
+  Gauge,
+  GitCompare,
+  LayoutDashboard,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  DefectFinding,
+  EndpointSpec,
+  EvaluationScorecard,
+  HttpExecutionRecord,
+  MigrationComparisonResult,
+  OverviewData,
+  PerformanceRunResult,
+  RunSummary,
+  apiFetch,
+} from "@/lib/api";
+import { ApiExplorerView, DefectCenterView, LiveExecutionView, OverviewView } from "./ViewsCore";
+import { BenchmarkingView, MigrationView, PerformanceView, RegressionSuiteView } from "./ViewsEngineering";
+
+type TabId =
+  | "overview"
+  | "live"
+  | "explorer"
+  | "defects"
+  | "regression"
+  | "performance"
+  | "migration"
+  | "benchmarks";
+
+const NAV_ITEMS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "live", label: "Live Execution", icon: Activity },
+  { id: "explorer", label: "API Explorer", icon: Compass },
+  { id: "defects", label: "Defect Center", icon: Bug },
+  { id: "regression", label: "Regression Suite", icon: FileCode2 },
+  { id: "performance", label: "Performance (k6)", icon: Gauge },
+  { id: "migration", label: "Migration (oasdiff)", icon: GitCompare },
+  { id: "benchmarks", label: "AI Benchmarking", icon: BarChart3 },
+];
+
+export default function DashboardShell() {
+  const [tab, setTab] = useState<TabId>("overview");
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [selectedRun, setSelectedRun] = useState<RunSummary | null>(null);
+  const [endpoints, setEndpoints] = useState<EndpointSpec[]>([]);
+  const [executions, setExecutions] = useState<HttpExecutionRecord[]>([]);
+  const [defects, setDefects] = useState<DefectFinding[]>([]);
+  const [perfRuns, setPerfRuns] = useState<PerformanceRunResult[]>([]);
+  const [migrations, setMigrations] = useState<MigrationComparisonResult[]>([]);
+  const [benchmarks, setBenchmarks] = useState<EvaluationScorecard[]>([]);
+  const [regFiles, setRegFiles] = useState<Array<{ path: string; content: string }>>([]);
+  const [regLastExec, setRegLastExec] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connError, setConnError] = useState<string | null>(null);
+
+  const loadRunDetails = useCallback(async (runId: string) => {
+    try {
+      const detail = await apiFetch<{
+        summary: RunSummary;
+        endpoints: EndpointSpec[];
+        executions: HttpExecutionRecord[];
+        defects: DefectFinding[];
+      }>(`/api/runs/${runId}`);
+      setSelectedRun(detail.summary);
+      setEndpoints(detail.endpoints);
+      setExecutions(detail.executions);
+      setDefects(detail.defects);
+    } catch (e) {
+      setConnError(String(e));
+    }
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    setConnError(null);
+    try {
+      const [ov, perf, mig, evals, reg] = await Promise.all([
+        apiFetch<OverviewData>("/api/overview"),
+        apiFetch<PerformanceRunResult[]>("/api/performance"),
+        apiFetch<MigrationComparisonResult[]>("/api/migration"),
+        apiFetch<EvaluationScorecard[]>("/api/benchmarks"),
+        apiFetch<{ files: Array<{ path: string; content: string }>; last_execution: Record<string, unknown> | null }>(
+          "/api/regression/files"
+        ),
+      ]);
+      setOverview(ov);
+      setPerfRuns(perf);
+      setMigrations(mig);
+      setBenchmarks(evals);
+      setRegFiles(reg.files || []);
+      setRegLastExec(reg.last_execution || null);
+
+      const defaultRun =
+        selectedRunId ||
+        ov.recent_runs.find((r) => r.environment === "benchmark-seeded")?.run_id ||
+        ov.latest_run?.run_id ||
+        null;
+      if (defaultRun) {
+        setSelectedRunId(defaultRun);
+        await loadRunDetails(defaultRun);
+      }
+    } catch (e) {
+      setConnError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadRunDetails, selectedRunId]);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  const handleSelectRun = async (runId: string) => {
+    setSelectedRunId(runId);
+    await loadRunDetails(runId);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#0b0f19] text-slate-100">
+      {/* Sidebar Navigation */}
+      <aside className="w-full md:w-64 bg-[#0d1322] border-b md:border-b-0 md:border-r border-slate-800/90 flex flex-col shrink-0">
+        <div className="px-5 py-5 border-b border-slate-800/80 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5 text-sky-400" />
+          </div>
+          <div>
+            <div className="text-sm font-bold tracking-tight text-slate-100 leading-tight">API Quality &amp; Perf</div>
+            <div className="text-[11px] text-slate-400">Autonomous AI Engineering</div>
+          </div>
+        </div>
+
+        <nav className="p-3 flex md:flex-col gap-1 overflow-x-auto" aria-label="Dashboard sections">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                    : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+                {item.id === "defects" && defects.length > 0 && (
+                  <span className="ml-auto px-1.5 py-0.5 text-[10px] rounded-full bg-rose-500/20 text-rose-300 font-semibold">
+                    {defects.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto p-4 border-t border-slate-800/80 hidden md:block text-[11px] text-slate-500 space-y-1">
+          <div className="flex items-center gap-1.5 text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            Live SQLite Control Plane
+          </div>
+          <div>Google ADK · Schemathesis · k6 · oasdiff · OTel</div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 flex flex-col">
+        <header className="px-6 py-4 border-b border-slate-800/80 bg-[#0d1322]/70 backdrop-blur flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-semibold text-slate-100">
+              {NAV_ITEMS.find((n) => n.id === tab)?.label}
+            </h1>
+            <p className="text-xs text-slate-400">
+              {selectedRun
+                ? `Inspecting ${selectedRun.run_id} (${selectedRun.environment}) · ${selectedRun.target_base_url}`
+                : "Real-time API testing, security, performance, and migration telemetry"}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {overview && overview.recent_runs.length > 0 && (
+              <select
+                aria-label="Select execution run"
+                value={selectedRunId || ""}
+                onChange={(e) => handleSelectRun(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono"
+              >
+                {overview.recent_runs.map((r) => (
+                  <option key={r.run_id} value={r.run_id}>
+                    {r.run_id} — {r.environment} ({r.confirmed_defects} defects)
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              onClick={refreshAll}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+            </button>
+          </div>
+        </header>
+
+        <div className="p-6 flex-1">
+          {connError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-950/50 border border-rose-800 text-xs text-rose-300">
+              Control Plane connection error: {connError}. Ensure FastAPI server is running on port 8100.
+            </div>
+          )}
+
+          {tab === "overview" && (
+            <OverviewView
+              overview={overview}
+              defects={defects}
+              selectedRun={selectedRun}
+              onSelectRun={handleSelectRun}
+              onJumpToDefects={() => setTab("defects")}
+            />
+          )}
+          {tab === "live" && (
+            <LiveExecutionView
+              onRunFinished={(rid) => {
+                setSelectedRunId(rid);
+                refreshAll();
+              }}
+            />
+          )}
+          {tab === "explorer" && <ApiExplorerView endpoints={endpoints} executions={executions} />}
+          {tab === "defects" && (
+            <DefectCenterView
+              runId={selectedRunId}
+              defects={defects}
+              onRetestUpdated={() => selectedRunId && loadRunDetails(selectedRunId)}
+            />
+          )}
+          {tab === "regression" && <RegressionSuiteView files={regFiles} lastExecution={regLastExec} />}
+          {tab === "performance" && <PerformanceView runs={perfRuns} />}
+          {tab === "migration" && <MigrationView comparisons={migrations} />}
+          {tab === "benchmarks" && <BenchmarkingView evaluations={benchmarks} />}
+        </div>
+      </main>
+    </div>
+  );
+}
