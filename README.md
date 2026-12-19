@@ -173,7 +173,13 @@ cd dashboard && npm install && npm run dev
 ```
 Open **http://localhost:3050**.
 
-### 5. Sample Exported Defect Reports
+### 5. Connect to Antigravity, Gemini CLI, Claude Code, ChatGPT, GitHub Copilot & Cursor (MCP + Skill)
+This repository ships a universal **MCP Server** (`api-qa-mcp`, supporting both `stdio` and `streamable-http`) plus an installable **[SKILL.md](SKILL.md)** and **[.mcp.json](.mcp.json)**.
+- Any user can tell their AI assistant: *"Test `http://localhost:8200`, focus on billing, and give me a fresh dashboard."*
+- Every test run returns its own unique run-scoped dashboard URL (`http://localhost:3050/?run_id=<run_id>`, or `&isolated=1` for a strict single-run view).
+- See **[docs/AI_INTEGRATIONS.md](docs/AI_INTEGRATIONS.md)** for copy-paste setup configs for **Google Antigravity, Gemini CLI, Claude Code / Desktop, ChatGPT / Codex CLI, GitHub Copilot (VS Code), Cursor, and Windsurf**.
+
+### 6. Sample Exported Defect Reports
 Ready-to-inspect sanitized exports generated directly from the live seeded benchmark run:
 - [HTML Report](docs/sample_reports/report.html) | [PDF Report](docs/sample_reports/report.pdf) | [Markdown Report](docs/sample_reports/report.md) | [Jira JSON](docs/sample_reports/jira_issues.json) | [CSV](docs/sample_reports/defects.csv) | [JSON](docs/sample_reports/report.json)
 

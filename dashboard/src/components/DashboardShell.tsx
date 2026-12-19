@@ -73,21 +73,29 @@ export default function DashboardShell() {
   const [regFiles, setRegFiles] = useState<Array<{ path: string; content: string }>>([]);
   const [regLastExec, setRegLastExec] = useState<Record<string, unknown> | null>(null);
   const [stackInfo, setStackInfo] = useState<SystemStackInfo | null>(null);
+  const [isolatedMode, setIsolatedMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connError, setConnError] = useState<string | null>(null);
 
   const loadRunDetails = useCallback(async (runId: string) => {
     try {
-      const detail = await apiFetch<{
-        summary: RunSummary;
-        endpoints: EndpointSpec[];
-        executions: HttpExecutionRecord[];
-        defects: DefectFinding[];
-      }>(`/api/runs/${runId}`);
+      const [detail, runPerf, runMig] = await Promise.all([
+        apiFetch<{
+          summary: RunSummary;
+          endpoints: EndpointSpec[];
+          executions: HttpExecutionRecord[];
+          defects: DefectFinding[];
+        }>(`/api/runs/${runId}`),
+        apiFetch<PerformanceRunResult[]>(`/api/performance?run_id=${encodeURIComponent(runId)}`),
+        apiFetch<MigrationComparisonResult[]>(`/api/migration?run_id=${encodeURIComponent(runId)}`),
+      ]);
       setSelectedRun(detail.summary);
       setEndpoints(detail.endpoints);
       setExecutions(detail.executions);
       setDefects(detail.defects);
+      // Scope performance & migration tabs to this run when it has its own data (fresh per-run view)
+      setPerfRuns(runPerf);
+      setMigrations(runMig);
     } catch (e) {
       setConnError(String(e));
     }
@@ -97,10 +105,11 @@ export default function DashboardShell() {
     setLoading(true);
     setConnError(null);
     try {
-      const [ov, perf, mig, evals, reg, stk] = await Promise.all([
+      const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const urlRunId = params?.get("run_id") || null;
+      setIsolatedMode(params?.get("isolated") === "1");
+      const [ov, evals, reg, stk] = await Promise.all([
         apiFetch<OverviewData>("/api/overview"),
-        apiFetch<PerformanceRunResult[]>("/api/performance"),
-        apiFetch<MigrationComparisonResult[]>("/api/migration"),
         apiFetch<EvaluationScorecard[]>("/api/benchmarks"),
         apiFetch<{ files: Array<{ path: string; content: string }>; last_execution: Record<string, unknown> | null }>(
           "/api/regression/files"
@@ -108,14 +117,13 @@ export default function DashboardShell() {
         apiFetch<SystemStackInfo>("/api/system/stack"),
       ]);
       setOverview(ov);
-      setPerfRuns(perf);
-      setMigrations(mig);
       setBenchmarks(evals);
       setRegFiles(reg.files || []);
       setRegLastExec(reg.last_execution || null);
       setStackInfo(stk);
 
       const defaultRun =
+        urlRunId ||
         selectedRunId ||
         ov.recent_runs.find((r) => r.environment === "benchmark-seeded")?.run_id ||
         ov.latest_run?.run_id ||
@@ -137,6 +145,11 @@ export default function DashboardShell() {
 
   const handleSelectRun = async (runId: string) => {
     setSelectedRunId(runId);
+    if (typeof window !== "undefined") {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("run_id", runId);
+      window.history.replaceState({}, "", nextUrl.toString());
+    }
     await loadRunDetails(runId);
   };
 
@@ -230,7 +243,7 @@ export default function DashboardShell() {
           </div>
 
           <div className="flex items-center gap-3">
-            {overview && overview.recent_runs.length > 0 && (
+            {!isolatedMode && overview && overview.recent_runs.length > 0 && (
               <select
                 aria-label="Select execution run"
                 value={selectedRunId || ""}
@@ -243,6 +256,11 @@ export default function DashboardShell() {
                   </option>
                 ))}
               </select>
+            )}
+            {isolatedMode && selectedRunId && (
+              <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-xs font-mono text-sky-300">
+                Isolated Run: {selectedRunId}
+              </span>
             )}
             <button
               onClick={refreshAll}

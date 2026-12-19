@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ai-api-quality-agent": {
+      "command": "python",
+      "args": ["-m", "api_qa_agent.mcp_server"],
+      "env": {
+        "AI_PROVIDER": "deterministic",
+        "ALLOWED_HOSTS": "localhost,127.0.0.1"
+      }
+    }
+  }
+}

@@ -244,11 +244,13 @@ class SafetyPolicy:
                 "Testing is restricted to explicitly authorized environments."
             )
 
-    def check_request(self, method: str, url: str, destructive_hint: bool = False) -> None:
+    def check_request(
+        self, method: str, url: str, destructive_hint: bool = False, is_auth_login: bool = False
+    ) -> None:
         m = method.upper()
         self.check_url_allowed(url)
 
-        if self.read_only and m in MUTATING_METHODS:
+        if self.read_only and m in MUTATING_METHODS and not is_auth_login:
             self._log_audit("policy_check", "blocked", {"method": m, "url": url, "reason": "read_only_mode"})
             raise PolicyViolationError(f"Blocked {m} {url}: read_only mode is active")
 

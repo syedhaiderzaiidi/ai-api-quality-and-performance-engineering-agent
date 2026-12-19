@@ -109,7 +109,9 @@ class APIExecutionAgent:
         url = f"{base}{resolved_path}"
 
         # Enforce code-level safety policy BEFORE spending budget or touching network
-        self.policy.check_request(method, url, destructive_hint=destructive_hint)
+        self.policy.check_request(
+            method, url, destructive_hint=destructive_hint, is_auth_login=scenario_id.startswith("auth_")
+        )
 
         req_headers = {"Accept": "application/json"}
         if headers:
