@@ -16,7 +16,7 @@ jobs:
           python-version: "3.13"
       - name: Install Python dependencies
         run: |
-          uv venv
+          uv venv --clear
           uv pip install -e ".[dev,providers]"
       - name: Run architecture isolation & pytest suite
         run: .venv/bin/pytest -v
@@ -33,14 +33,20 @@ jobs:
         with:
           node-version: "22"
       - name: Start Clean Logistics API & Run Generated Playwright Regression Suite (Zero AI)
+        env:
+          API_BASE_URL: http://127.0.0.1:8200
+          API_OPERATOR_EMAIL: dispatcher@swiftroute.test
+          API_OPERATOR_PASSWORD: dispatch123
+          API_CUSTOMER_EMAIL: customer_a@acme.test
+          API_CUSTOMER_PASSWORD: acme123
         run: |
-          uv venv
+          uv venv --clear
           uv pip install -e .
           BENCHMARK_MODE=clean .venv/bin/uvicorn benchmark_api.app:app --host 127.0.0.1 --port 8200 &
           sleep 3
           cd regression_suite
           npm ci || npm install
-          API_BASE_URL=http://127.0.0.1:8200 npx playwright test
+          npx playwright test
 
   dashboard-build:
     runs-on: ubuntu-latest
