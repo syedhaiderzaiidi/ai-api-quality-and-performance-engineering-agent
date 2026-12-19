@@ -75,7 +75,7 @@ All results below were measured live by [`scripts/run_benchmarks.py`](scripts/ru
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **Logistics API (Seeded — 15 Defects)** | `deterministic` | 3 | **15 / 15** | **100.0%** | **0** | **100.0%** | **1.0000** | 0.0% | 7.92s | \$0.0000 |
 | **Logistics API (Clean Control)** | `deterministic` | 1 | N/A | N/A | **0** | **100.0%** | N/A | — | 4.12s | \$0.0000 |
-| **Blind Public API (`jsonplaceholder.typicode.com`)** | `deterministic` | 1 | N/A (read-only) | N/A | **0** | **100.0%** | N/A | — | 0.56s | \$0.0000 |
+| **5 External Public APIs (Blind Read-Only)** | `deterministic` | 5 targets | N/A | N/A | **0 FP on 4/5 APIs** | See [EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md) | N/A | — | 12.95s total | \$0.0000 |
 
 - **All 15 Seeded Defect Classes Detected:** UTC/local timezone drift (`DEF-01`), illegal delivery state transitions (`DEF-02`), broken `Idempotency-Key` deduplication (`DEF-03`), silent downstream notification failure behind `200 OK` correlated with OTel error spans (`DEF-04`), billing line-item arithmetic errors (`DEF-05`), geofencing negative-longitude boundary failures (`DEF-06`), `X-API-Version` backward incompatibility (`DEF-07`), v1/v2 customs migration parity drift (`DEF-08`), OWASP BOLA/BFLA missing authorization (`DEF-09`), negative weight / blank postal payload acceptance (`DEF-10`), proof-of-delivery persistence loss (`DEF-11`), pagination overlap & sorting failure (`DEF-12`), broken query filtering (`DEF-13`), OpenAPI response schema mismatch (`DEF-14`), and concurrent route-listing lock contention (`DEF-15`).
 

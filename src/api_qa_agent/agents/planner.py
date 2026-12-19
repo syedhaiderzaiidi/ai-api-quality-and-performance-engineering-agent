@@ -132,7 +132,8 @@ class TestPlanningAgent:
         from api_qa_agent.agents.customizations import endpoint_matches_filters
 
         scenarios: list[TestScenario] = []
-        roles = available_roles or ["default"]
+        roles = available_roles or []
+        has_auth = len(roles) > 0
         ep_by_path: dict[tuple[str, str], EndpointSpec] = {(e.method, e.path): e for e in endpoints}
 
         # Filter endpoints based on safety flags and user customizations
@@ -153,7 +154,7 @@ class TestPlanningAgent:
         if mode == TestingMode.SMOKE:
             for ep in eligible:
                 if ep.method == "GET":
-                    scenarios.append(self._positive_scenario(ep, memory_ids))
+                    scenarios.append(self._positive_scenario(ep, memory_ids, has_auth=has_auth))
             return scenarios
 
         # 1. Positive baseline scenarios for every eligible endpoint (GET first to populate memory IDs!)
@@ -161,7 +162,7 @@ class TestPlanningAgent:
         for ep in ordered:
             if mode == TestingMode.AUTH_AUTHZ and not ep.auth_required:
                 continue
-            scenarios.append(self._positive_scenario(ep, memory_ids))
+            scenarios.append(self._positive_scenario(ep, memory_ids, has_auth=has_auth))
 
         if mode == TestingMode.CONTRACT:
             return scenarios
@@ -188,7 +189,7 @@ class TestPlanningAgent:
         scenarios.sort(key=lambda s: (s.priority, -s.risk_score))
         return scenarios
 
-    def _positive_scenario(self, ep: EndpointSpec, memory_ids: dict[str, list[str]] | None) -> TestScenario:
+    def _positive_scenario(self, ep: EndpointSpec, memory_ids: dict[str, list[str]] | None, has_auth: bool = True) -> TestScenario:
         body = synthesize_payload(ep.request_schema, memory_ids) if ep.request_schema else None
         qparams: dict[str, Any] = {}
         for p in ep.parameters:
@@ -197,6 +198,9 @@ class TestPlanningAgent:
         expected = [int(k) for k in ep.response_schemas.keys() if k.isdigit() and 200 <= int(k) < 300]
         if not expected:
             expected = [201] if ep.method == "POST" else [204] if ep.method == "DELETE" else [200]
+        # When running unauthenticated against a protected endpoint (or /me profile), 401/403 is valid enforcement
+        if not has_auth and (ep.auth_required or ep.path.rstrip("/").endswith("/me")):
+            expected = sorted(set(expected + [401, 403]))
         # Generic single-shot probes on stateful transition endpoints may legitimately return 409 Conflict
         if ep.method == "POST" and ep.path.rstrip("/").endswith("/status"):
             expected = sorted(set(expected + [409]))
@@ -293,15 +297,20 @@ class TestPlanningAgent:
     ) -> list[TestScenario]:
         out: list[TestScenario] = []
         for ep in endpoints:
-            # Invalid path identifier -> 404
+            # Invalid path identifier -> 404 (use non-existent integer for integer path params per OpenAPI schema)
             if ep.method == "GET" and "{" in ep.path:
+                param_type_map = {p.name: p.schema_def.get("type", "string") for p in ep.parameters if p.location == "path"}
+                bad_params = {
+                    m: ("999999999" if param_type_map.get(m) == "integer" else "NONEXISTENT-ID-999999")
+                    for m in re.findall(r"\{([^}]+)\}", ep.path)
+                }
                 out.append(
                     TestScenario(
                         id=f"neg_invalid_id_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
                         endpoint_id=ep.id,
                         method="GET",
                         path=ep.path,
-                        path_params={m: "NONEXISTENT-ID-999999" for m in re.findall(r"\{([^}]+)\}", ep.path)},
+                        path_params=bad_params,
                         name=f"Negative invalid identifier returns 404: {ep.method} {ep.path}",
                         category="invalid_identifier",
                         priority=3,
