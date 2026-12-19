@@ -960,6 +960,10 @@ def create_app(mode: BenchmarkMode | str | None = None, fault_config: FaultConfi
         inv = invoices.get(shipment_id)
         if not inv:
             raise HTTPException(status_code=404, detail="Invoice not found")
+        s = shipments.get(shipment_id)
+        if s and user["role"] == "customer" and s["tenant_id"] != user["tenant_id"]:
+            if not cfg.def09_missing_authorization_bola_bfla:
+                raise HTTPException(status_code=403, detail="Forbidden: invoice belongs to another tenant")
         return inv
 
     # -----------------------------------------------------------------------
