@@ -190,6 +190,10 @@ class TestPlanningAgent:
 
     def _positive_scenario(self, ep: EndpointSpec, memory_ids: dict[str, list[str]] | None) -> TestScenario:
         body = synthesize_payload(ep.request_schema, memory_ids) if ep.request_schema else None
+        qparams: dict[str, Any] = {}
+        for p in ep.parameters:
+            if p.location == "query" and p.required:
+                qparams[p.name] = synthesize_value(p.name, p.schema_def, memory_ids)
         expected = [int(k) for k in ep.response_schemas.keys() if k.isdigit() and 200 <= int(k) < 300]
         if not expected:
             expected = [201] if ep.method == "POST" else [204] if ep.method == "DELETE" else [200]
@@ -207,6 +211,7 @@ class TestPlanningAgent:
             priority=1 if ep.method == "GET" else 2,
             risk_score=ep.risk_score,
             rationale="Validate happy-path status, OpenAPI response schema, timestamps, invariants, and OTel traces.",
+            query_params=qparams,
             body=body,
             expected_statuses=expected,
             validation_checks=checks,
@@ -411,17 +416,20 @@ class TestPlanningAgent:
 
             # Filtering verification
             if "status" in param_names:
+                status_param = next((p for p in ep.parameters if p.name.lower() == "status"), None)
+                enum_vals = status_param.schema_def.get("enum") if status_param else None
+                filter_val = enum_vals[0] if isinstance(enum_vals, list) and enum_vals else "DELIVERED"
                 out.append(
                     TestScenario(
                         id=f"col_filter_status_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
                         endpoint_id=ep.id,
                         method="GET",
                         path=ep.path,
-                        name=f"Query filtering accuracy (status=DELIVERED): GET {ep.path}",
+                        name=f"Query filtering accuracy (status={filter_val}): GET {ep.path}",
                         category="filtering",
                         priority=1,
                         risk_score=0.88,
-                        query_params={"status": "DELIVERED"},
+                        query_params={"status": filter_val},
                         expected_statuses=[200],
                         validation_checks=["status", "filtering_status"],
                         rationale="Every returned item must match the requested status filter.",

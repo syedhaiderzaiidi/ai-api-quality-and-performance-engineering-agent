@@ -139,7 +139,13 @@ class APIDiscoveryAgent:
             if self._client is not None:
                 resp = await self._client.get(url, timeout=10.0)
             else:
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                import ssl
+                try:
+                    import truststore
+                    verify: ssl.SSLContext | bool = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                except Exception:
+                    verify = True
+                async with httpx.AsyncClient(timeout=10.0, verify=verify) as client:
                     resp = await client.get(url)
             if resp.status_code != 200:
                 raise DiscoveryError(f"Failed to fetch OpenAPI spec from {url}: HTTP {resp.status_code}")
