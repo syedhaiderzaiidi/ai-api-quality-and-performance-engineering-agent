@@ -194,6 +194,17 @@ Ready-to-inspect sanitized exports generated directly from the live seeded bench
 
 ---
 
+## Companion Project — Full-Stack AI Quality Engineering Suite
+
+This repository pairs with **[AI Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** (TypeScript + Playwright + `axe-core`) to cover end-to-end quality engineering across both layers:
+
+| Layer | Repository | Focus |
+|---|---|---|
+| **Backend & API Quality / Performance** | **AI API Quality & Performance Engineering Agent** *(this repo)* | REST API discovery, OWASP security, contract testing (`Schemathesis`), load/spike/stress (`Grafana k6`), migration parity (`oasdiff`), OpenTelemetry tracing, Zero-AI Playwright API regressions, and Universal MCP Server. |
+| **Frontend / Browser Exploratory QA** | **[AI Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** | Browser-driven exploratory testing, visual/layout oracles, accessibility auditing (`axe-core`), fresh-session replay verification, and hybrid Playwright reconciliation. |
+
+---
+
 ## Future Improvement Roadmap
 
 - **Live Multi-LLM Benchmark Suite:** Execute side-by-side 3-run comparisons across Gemini 2.5 Flash, Claude Sonnet 4, GPT-4o-mini, and local Llama/Qwen models via Ollama on unfamiliar third-party OpenAPI targets.
