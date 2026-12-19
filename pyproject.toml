@@ -1,0 +1,52 @@
+[project]
+name = "ai-api-quality-agent"
+version = "1.0.0"
+description = "Autonomous AI API Quality & Performance Engineering Agent"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "jsonschema>=4.23.0",
+    "pyyaml>=6.0.2",
+    "schemathesis>=4.0.0",
+    "google-adk>=1.0.0",
+    "google-genai>=1.0.0",
+    "opentelemetry-api>=1.29.0",
+    "opentelemetry-sdk>=1.29.0",
+    "opentelemetry-instrumentation-fastapi>=0.50b0",
+    "jinja2>=3.1.5",
+    "reportlab>=4.2.5",
+    "python-dotenv>=1.0.1",
+    "typer>=0.15.0",
+    "rich>=13.9.0",
+]
+
+[project.optional-dependencies]
+providers = [
+    "anthropic>=0.45.0",
+    "openai>=1.60.0",
+]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[project.scripts]
+api-qa-agent = "api_qa_agent.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/api_qa_agent"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+asyncio_mode = "auto"
+testpaths = ["tests"]
