@@ -1,6 +1,7 @@
 # AI API Quality & Performance Engineering Agent
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Playwright%20%2B%20Next.js-3178C6?logo=typescript&logoColor=white)](dashboard/package.json)
 [![Deterministic Verdicts](https://img.shields.io/badge/Verdicts-Deterministic%20Oracles-10B981)](DECISIONS.md)
@@ -211,3 +212,9 @@ This repository pairs with **[AI Exploratory QA Agent](https://github.com/syedha
 - **GraphQL & gRPC Support:** Extend the Discovery and Execution agents beyond REST/OpenAPI to GraphQL schemas and gRPC protobuf reflection.
 - **Native OTLP / Jaeger / Grafana Tempo Adapter:** Query production staging trace backends directly to correlate multi-hop microservice failures across Kafka/SQS queues.
 - **PR Comment Bot & Quality Gate Action:** Post summarized defect diffs, `oasdiff` breaking changes, and `k6` P95 latency deltas directly onto GitHub Pull Requests.
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE). Third-party external CLI tools (such as Grafana `k6`, licensed under AGPL-3.0) are invoked strictly as external unmodified binaries and are not bundled in this repository.
