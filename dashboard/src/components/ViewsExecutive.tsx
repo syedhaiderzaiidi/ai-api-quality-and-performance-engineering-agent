@@ -58,8 +58,9 @@ export function ExecutiveSummaryView({
   const breakingChanges = latestMig?.breaking_changes.length ?? 0;
 
   const regStats = (regLastExec?.stats as Record<string, number> | undefined) || null;
-  const regPassed = regStats?.expected ?? 0;
-  const regFailed = regStats?.unexpected ?? 0;
+  const hasRegForThisRun = (run?.regression_tests_generated ?? 0) > 0;
+  const regPassed = hasRegForThisRun ? (regStats?.expected ?? 0) : 0;
+  const regFailed = hasRegForThisRun ? (regStats?.unexpected ?? 0) : 0;
   const regTotal = regPassed + regFailed;
 
   // Compute clear Director-level Release Readiness Decision
@@ -190,7 +191,11 @@ export function ExecutiveSummaryView({
               {baselinePerf ? ` Clean baseline P95 is ${baselinePerf.p95_ms}ms.` : ""}
             </p>
             <div className="mt-3 text-xs">
-              {perfRegressions.length > 0 ? (
+              {perfRuns.length === 0 ? (
+                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                  Not executed in this run
+                </span>
+              ) : perfRegressions.length > 0 ? (
                 <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
                   {perfRegressions.length} Latency Regression(s) Detected
                 </span>
@@ -223,7 +228,11 @@ export function ExecutiveSummaryView({
               Runtime response parity between Legacy v1 and Replacement v2 APIs.
             </p>
             <div className="mt-3 text-xs">
-              {breakingChanges > 0 ? (
+              {!latestMig ? (
+                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                  Not executed in this run
+                </span>
+              ) : breakingChanges > 0 ? (
                 <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
                   {breakingChanges} Breaking Spec Change(s) (oasdiff)
                 </span>
@@ -250,13 +259,15 @@ export function ExecutiveSummaryView({
               <Sparkles className="w-4 h-4 text-sky-400" />
             </div>
             <div className="text-3xl font-bold text-emerald-400 mt-3">
-              {regTotal > 0 ? `${regPassed}/${regTotal}` : "Ready"}
+              {hasRegForThisRun ? (regTotal > 0 ? `${regPassed}/${regTotal}` : `${run?.regression_tests_generated} tests`) : "Not Generated"}
             </div>
             <p className="text-xs text-slate-400 mt-1.5">
-              Automated Playwright regression guards verified on fixed build with zero AI cost.
+              {hasRegForThisRun
+                ? "Automated Playwright regression guards generated for this run with zero AI cost."
+                : "No Playwright regression suite generated for this run yet."}
             </p>
             <div className="mt-3 text-xs text-slate-300">
-              Total AI Spend Across All Runs: <strong className="text-emerald-300">${(overview?.ai_cost_usd ?? 0).toFixed(4)}</strong>
+              AI Spend (This Run): <strong className="text-emerald-300">${(run?.estimated_cost_usd ?? 0).toFixed(4)}</strong>
             </div>
           </div>
           <button

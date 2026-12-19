@@ -49,12 +49,18 @@ export function OverviewView({
   overview,
   defects,
   selectedRun,
+  perfCount,
+  migrationCount,
+  showHistory,
   onSelectRun,
   onJumpToDefects,
 }: {
   overview: OverviewData | null;
   defects: DefectFinding[];
   selectedRun: RunSummary | null;
+  perfCount: number;
+  migrationCount: number;
+  showHistory: boolean;
   onSelectRun: (runId: string) => void;
   onJumpToDefects: () => void;
 }) {
@@ -111,22 +117,22 @@ export function OverviewView({
           icon={<Clock className="w-4 h-4 text-slate-400" />}
         />
         <KpiCard
-          label="AI Cost (All Runs)"
-          value={`$${(overview?.ai_cost_usd ?? 0).toFixed(4)}`}
-          sub={`Provider: ${activeRun?.provider ?? "deterministic"}`}
+          label="AI Cost (This Run)"
+          value={`$${(activeRun?.estimated_cost_usd ?? 0).toFixed(4)}`}
+          sub={`Provider: ${activeRun?.provider ?? "deterministic"} · ${activeRun?.tokens_used ?? 0} tokens`}
           accent="text-emerald-300"
           icon={<Cpu className="w-4 h-4 text-emerald-400" />}
         />
         <KpiCard
           label="Performance Runs (k6)"
-          value={overview?.performance_runs_count ?? 0}
-          sub="Baseline, Load & Spike"
+          value={perfCount}
+          sub={perfCount > 0 ? "Scoped to this run" : "Not run in this test"}
           icon={<Activity className="w-4 h-4 text-amber-400" />}
         />
         <KpiCard
           label="Migration Comparisons"
-          value={overview?.migration_comparisons_count ?? 0}
-          sub="oasdiff + Runtime Parity"
+          value={migrationCount}
+          sub={migrationCount > 0 ? "oasdiff + Runtime Parity" : "Not run in this test"}
           icon={<AlertTriangle className="w-4 h-4 text-violet-400" />}
         />
       </div>
@@ -171,10 +177,11 @@ export function OverviewView({
         </div>
       </div>
 
+      {showHistory && (
       <div className="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-200">Recent Autonomous Executions (SQLite History)</h3>
-          <span className="text-xs text-slate-400">Click any run to inspect endpoints & defects</span>
+          <h3 className="text-sm font-semibold text-slate-200">Past Executions (SQLite History)</h3>
+          <span className="text-xs text-slate-400">Click any past run to inspect it</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -215,6 +222,7 @@ export function OverviewView({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

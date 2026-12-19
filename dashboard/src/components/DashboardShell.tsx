@@ -74,6 +74,7 @@ export default function DashboardShell() {
   const [regLastExec, setRegLastExec] = useState<Record<string, unknown> | null>(null);
   const [stackInfo, setStackInfo] = useState<SystemStackInfo | null>(null);
   const [isolatedMode, setIsolatedMode] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [connError, setConnError] = useState<string | null>(null);
 
@@ -122,12 +123,7 @@ export default function DashboardShell() {
       setRegLastExec(reg.last_execution || null);
       setStackInfo(stk);
 
-      const defaultRun =
-        urlRunId ||
-        selectedRunId ||
-        ov.recent_runs.find((r) => r.environment === "benchmark-seeded")?.run_id ||
-        ov.latest_run?.run_id ||
-        null;
+      const defaultRun = urlRunId || selectedRunId || ov.latest_run?.run_id || null;
       if (defaultRun) {
         setSelectedRunId(defaultRun);
         await loadRunDetails(defaultRun);
@@ -243,7 +239,19 @@ export default function DashboardShell() {
           </div>
 
           <div className="flex items-center gap-3">
-            {!isolatedMode && overview && overview.recent_runs.length > 0 && (
+            {!isolatedMode && overview && overview.recent_runs.length > 1 && (
+              <button
+                onClick={() => setShowHistory((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                  showHistory
+                    ? "bg-sky-500/20 border-sky-500/40 text-sky-300"
+                    : "bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {showHistory ? "Showing History" : `History (${overview.recent_runs.length})`}
+              </button>
+            )}
+            {!isolatedMode && showHistory && overview && overview.recent_runs.length > 0 && (
               <select
                 aria-label="Select execution run"
                 value={selectedRunId || ""}
@@ -257,9 +265,9 @@ export default function DashboardShell() {
                 ))}
               </select>
             )}
-            {isolatedMode && selectedRunId && (
-              <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-xs font-mono text-sky-300">
-                Isolated Run: {selectedRunId}
+            {(!showHistory || isolatedMode) && selectedRunId && (
+              <span className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-xs font-mono text-sky-300">
+                Latest Run: {selectedRunId}
               </span>
             )}
             <button
@@ -294,6 +302,9 @@ export default function DashboardShell() {
               overview={overview}
               defects={defects}
               selectedRun={selectedRun}
+              perfCount={perfRuns.length}
+              migrationCount={migrations.length}
+              showHistory={showHistory && !isolatedMode}
               onSelectRun={handleSelectRun}
               onJumpToDefects={() => setTab("defects")}
             />
