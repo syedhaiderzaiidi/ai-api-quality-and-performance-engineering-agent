@@ -158,7 +158,7 @@ export default function DashboardShell() {
             <ShieldCheck className="w-5 h-5 text-sky-400" />
           </div>
           <div>
-            <div className="text-sm font-bold tracking-tight text-slate-100 leading-tight">API Quality &amp; Perf</div>
+            <div className="text-sm font-bold tracking-tight text-slate-100 leading-tight">Syed&apos;s API Quality &amp; Perf Agent</div>
             <div className="text-[11px] text-slate-400">Autonomous AI Engineering</div>
           </div>
         </div>

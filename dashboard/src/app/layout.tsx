@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI API Quality & Performance Engineering Agent",
+  title: "Syed's API Quality & Perf Agent",
   description:
     "Enterprise autonomous API testing, security validation, Grafana k6 performance engineering, oasdiff migration parity, and Playwright regression platform.",
 };

@@ -1,4 +1,4 @@
-# AI API Quality & Performance Engineering Agent
+# Syed's API Quality & Perf Agent
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Playwright%20%2B%20Next.js-3178C6?logo=typescript&logoColor=white)](dashboard/package.json)
 [![Deterministic Verdicts](https://img.shields.io/badge/Verdicts-Deterministic%20Oracles-10B981)](DECISIONS.md)
 
-An autonomous, enterprise-grade **AI API Quality, Security, Migration & Performance Engineering Agent** that discovers REST APIs, plans risk-based test strategies, executes multi-step authenticated workflows, correlates OpenTelemetry traces, profiles latency with Grafana `k6`, detects OpenAPI breaking changes and runtime parity drift with `oasdiff`, and compiles confirmed findings into zero-AI **Playwright TypeScript** regression suites.
+An autonomous, enterprise-grade **AI API Quality, Security, Migration & Performance Engineering Agent** (`Syed's API Quality & Perf Agent`) that discovers REST APIs, plans risk-based test strategies, executes multi-step authenticated workflows, correlates OpenTelemetry traces, profiles latency with Grafana `k6`, detects OpenAPI breaking changes and runtime parity drift with `oasdiff`, and compiles confirmed findings into zero-AI **Playwright TypeScript** regression suites.
 
 > **Engineering Principle:** AI assists with exploratory planning and root-cause analysis; **deterministic code oracles, Schemathesis, Grafana k6, and oasdiff issue every pass/fail verdict.** A `200 OK` response is never assumed to be a passing test.
 
@@ -197,12 +197,12 @@ Ready-to-inspect sanitized exports generated directly from the live seeded bench
 
 ## Companion Project — Full-Stack AI Quality Engineering Suite
 
-This repository pairs with **[AI Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** (TypeScript + Playwright + `axe-core`) to cover end-to-end quality engineering across both layers:
+This repository pairs with **[Syed's Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** (TypeScript + Playwright + `axe-core`), sharing the same dark obsidian-navy control plane and deterministic-verdict architecture to cover end-to-end quality engineering across both layers:
 
 | Layer | Repository | Focus |
 |---|---|---|
-| **Backend & API Quality / Performance** | **AI API Quality & Performance Engineering Agent** *(this repo)* | REST API discovery, OWASP security, contract testing (`Schemathesis`), load/spike/stress (`Grafana k6`), migration parity (`oasdiff`), OpenTelemetry tracing, Zero-AI Playwright API regressions, and Universal MCP Server. |
-| **Frontend / Browser Exploratory QA** | **[AI Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** | Browser-driven exploratory testing, visual/layout oracles, accessibility auditing (`axe-core`), fresh-session replay verification, and hybrid Playwright reconciliation. |
+| **Backend & API Quality / Performance** | **Syed's API Quality & Perf Agent** *(this repo)* | REST API discovery, OWASP security, contract testing (`Schemathesis`), load/spike/stress (`Grafana k6`), migration parity (`oasdiff`), OpenTelemetry tracing, Zero-AI Playwright API regressions, and Universal MCP Server. |
+| **Frontend / Browser Exploratory QA** | **[Syed's Exploratory QA Agent](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent)** | Browser-driven exploratory testing, deterministic visual/layout/money oracles, accessibility auditing (`axe-core`), fresh-session replay verification, risk-weighted trust gates, and hybrid Playwright reconciliation. |
 
 ---
 
