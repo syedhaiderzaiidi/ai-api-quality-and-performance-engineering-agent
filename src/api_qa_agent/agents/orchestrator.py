@@ -17,6 +17,11 @@ from api_qa_agent.agents.customizations import (
 from api_qa_agent.agents.discovery import APIDiscoveryAgent
 from api_qa_agent.agents.executor import APIExecutionAgent
 from api_qa_agent.agents.investigator import DefectInvestigationAgent
+from api_qa_agent.agents.jwt_forge import (
+    crack_hs256_secret,
+    decode_unverified,
+    forge_hs256_jwt,
+)
 from api_qa_agent.agents.ownership import foreign_object, identity_from, jwt_subject
 from api_qa_agent.agents.planner import TestPlanningAgent, synthesize_payload
 from api_qa_agent.agents.validator import ValidationAgent
@@ -693,6 +698,54 @@ class AutonomousAPIOrchestrator:
                 return admin_again
 
             await investigator.investigate_failure(profile_rec, chk, repro_fn=_repro_privesc)
+            return passed, failed + 1
+
+        if "weak_jwt_secret" in sc.validation_checks:
+            token = memory.tokens_by_role.get(sc.role)
+            if not token:
+                return passed, failed
+            decoded = decode_unverified(token)
+            if not decoded or str(decoded[0].get("alg", "")).upper() != "HS256":
+                return passed, failed  # Not a symmetric-key token this technique can test.
+
+            cracked = crack_hs256_secret(token)
+            if cracked:
+                header, payload = decoded
+                other_username = next(
+                    (u for u in memory.extracted_ids.get("username", []) if u != payload.get("sub")), None
+                )
+                forged_payload = dict(payload, **({"sub": other_username} if other_username else {}))
+                forged = forge_hs256_jwt(header, forged_payload, cracked)
+                probe = await executor.execute_request(
+                    sc.id + "_forge", sc.name + " (forged token)", "GET", sc.path,
+                    headers={"Authorization": f"Bearer {forged}"}, role="anonymous", allow_repeat=True,
+                )
+                confirmed = not probe.error and 200 <= probe.status_code < 300
+            else:
+                probe = await executor.execute_request(sc.id, sc.name, "GET", sc.path, role=sc.role, allow_repeat=True)
+                confirmed = False
+
+            if probe.error:
+                return passed, failed
+            chk = validator.validate_weak_jwt_secret(probe, cracked if confirmed else None)
+            probe.validation_results.append(chk)
+            probe.passed = chk.passed
+            executions.append(probe)
+            self.store.save_execution(probe)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Weak JWT secret check on {sc.path}")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_jwt() -> bool:
+                header2, payload2 = decoded
+                forged2 = forge_hs256_jwt(header2, payload2, cracked)
+                r = await executor.execute_request(
+                    sc.id + "_rforge", "Repro forged token", "GET", sc.path,
+                    headers={"Authorization": f"Bearer {forged2}"}, role="anonymous", allow_repeat=True,
+                )
+                return not r.error and 200 <= r.status_code < 300
+
+            await investigator.investigate_failure(probe, chk, repro_fn=_repro_jwt)
             return passed, failed + 1
 
         if "cross_user_password_change" in sc.validation_checks:

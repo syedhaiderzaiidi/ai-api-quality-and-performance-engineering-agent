@@ -189,6 +189,7 @@ class TestPlanningAgent:
             scenarios.extend(self._privilege_escalation_scenarios(eligible))
             scenarios.extend(self._credential_enumeration_scenarios(eligible, roles))
             scenarios.extend(self._cross_user_password_change_scenarios(eligible, roles))
+            scenarios.extend(self._weak_jwt_secret_scenarios(eligible, roles))
 
         if mode == TestingMode.AUTH_AUTHZ:
             return scenarios
@@ -352,6 +353,30 @@ class TestPlanningAgent:
                 )
             )
         return out
+
+    def _weak_jwt_secret_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
+        """A captured token must not be forgeable against a short list of famously weak signing keys."""
+        if not roles:
+            return []
+        me_path = next((e.path for e in endpoints if e.method == "GET" and e.path.rstrip("/").endswith("/me")), None)
+        if not me_path:
+            return []
+        return [
+            TestScenario(
+                id="owasp_weak_jwt_secret",
+                endpoint_id=next(e.id for e in endpoints if e.path == me_path and e.method == "GET"),
+                method="GET",
+                path=me_path,
+                name=f"OWASP API2 JWT signing key resists common weak secrets: GET {me_path}",
+                category="weak_jwt_secret",
+                owasp_category="API2:2023 Broken Authentication",
+                priority=2,
+                risk_score=0.9,
+                role=roles[0],
+                validation_checks=["weak_jwt_secret"],
+                rationale="A token signed with a well-known default key lets anyone forge any identity.",
+            )
+        ]
 
     def _cross_user_password_change_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
         """One logged-in user must not be able to set a different user's password."""
