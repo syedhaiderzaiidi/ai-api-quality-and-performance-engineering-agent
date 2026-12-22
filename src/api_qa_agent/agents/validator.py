@@ -146,6 +146,23 @@ class ValidationAgent:
             severity_hint=Severity.MEDIUM,
         )
 
+    def validate_cross_user_password_change(
+        self, mutation: HttpExecutionRecord, confirmed: bool, other_identity: str
+    ) -> ValidationCheckResult:
+        """Fail when logging in as the other account with the new password actually works."""
+        return ValidationCheckResult(
+            check_name="cross_user_password_change",
+            passed=not confirmed,
+            evidence_strength=EvidenceStrength.STRONG,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected=f"HTTP {mutation.method} {mutation.path} must not change '{other_identity}' password",
+            actual="The new password logs in as that other account" if confirmed else "Login as that account still needs its own password",
+            details="" if not confirmed else f"{mutation.method} {mutation.path} let a different account take over '{other_identity}'",
+            category="account_takeover",
+            owasp_category="API1:2023 Broken Object Level Authorization",
+            severity_hint=Severity.CRITICAL,
+        )
+
     def validate_quote_injection(
         self, control: HttpExecutionRecord, probe: HttpExecutionRecord, param: str
     ) -> ValidationCheckResult:
