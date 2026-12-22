@@ -186,6 +186,7 @@ class TestPlanningAgent:
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION, TestingMode.AUTH_AUTHZ):
             scenarios.extend(self._auth_and_authz_scenarios(eligible, roles))
             scenarios.extend(self._object_ownership_scenarios(eligible, roles))
+            scenarios.extend(self._privilege_escalation_scenarios(eligible))
 
         if mode == TestingMode.AUTH_AUTHZ:
             return scenarios
@@ -316,6 +317,38 @@ class TestPlanningAgent:
                             rationale="Standard customer role must be denied access to privileged dispatch/admin operations.",
                         )
                     )
+        return out
+
+    def _privilege_escalation_scenarios(self, endpoints: list[EndpointSpec]) -> list[TestScenario]:
+        """Self-registration must not let the caller grant themselves admin rights via an extra field."""
+        me_path = next((e.path for e in endpoints if e.method == "GET" and e.path.rstrip("/").endswith("/me")), None)
+        login = next((e for e in endpoints if e.method == "POST" and "login" in e.path.lower()), None)
+        if not me_path or not login:
+            return []
+        out: list[TestScenario] = []
+        for ep in endpoints:
+            if ep.method != "POST" or not any(k in ep.path.lower() for k in ("register", "signup", "sign-up")):
+                continue
+            props = (ep.request_schema or {}).get("properties", {})
+            if not isinstance(props, dict):
+                continue
+            out.append(
+                TestScenario(
+                    id=f"owasp_privesc_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
+                    endpoint_id=ep.id,
+                    method="POST",
+                    path=ep.path,
+                    name=f"OWASP API6 mass assignment at registration: POST {ep.path}",
+                    category="privilege_escalation",
+                    owasp_category="API6:2023 Unrestricted Access to Sensitive Business Flows",
+                    priority=2,
+                    risk_score=0.9,
+                    role="anonymous",
+                    workflow_steps=[{"login_path": login.path, "me_path": me_path}],
+                    validation_checks=["privilege_escalation"],
+                    rationale="A field like 'admin' or 'role' sent at signup must not be honored unless documented.",
+                )
+            )
         return out
 
     def _object_ownership_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:

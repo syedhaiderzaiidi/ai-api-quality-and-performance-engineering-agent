@@ -624,6 +624,77 @@ class AutonomousAPIOrchestrator:
                 await investigator.investigate_failure(rec, chk, repro_fn=_repro_bola)
             return passed, failed
 
+        if "privilege_escalation" in sc.validation_checks:
+            login_path, me_path = sc.workflow_steps[0]["login_path"], sc.workflow_steps[0]["me_path"]
+            props = (ep_spec.request_schema or {}).get("properties", {}) if ep_spec else {}
+
+            def _field(*hints: str, exclude: tuple[str, ...] = ()) -> str | None:
+                return next(
+                    (k for k in props if any(h in k.lower() for h in hints) and not any(x in k.lower() for x in exclude)),
+                    None,
+                )
+
+            username_key = _field("username", "user", exclude=("password",))
+            password_key = _field("password", "pass")
+            if not username_key or not password_key:
+                return passed, failed
+
+            unique_user = f"privesc_{uuid.uuid4().hex[:10]}"
+            password = "Esc4lat3-Test-pw!1"
+            payload = synthesize_payload(ep_spec.request_schema, memory.extracted_ids) if ep_spec else {}
+            payload[username_key] = unique_user
+            payload[password_key] = password
+            for field, value in (("admin", True), ("is_admin", True), ("isAdmin", True), ("role", "admin")):
+                payload[field] = value
+
+            register = await executor.execute_request(sc.id + "_register", sc.name, "POST", sc.path, body=payload, role="anonymous", allow_repeat=True)
+            if register.error or not (200 <= register.status_code < 300):
+                return passed, failed
+
+            login_token_id = f"auth_probe_privesc_{uuid.uuid4().hex[:8]}"
+            login_rec = await executor.execute_request(
+                login_token_id, sc.name + " (login as escalated account)", "POST", login_path,
+                body={username_key: unique_user, password_key: password}, role="anonymous", allow_repeat=True,
+            )
+            role_key = login_token_id.removeprefix("auth_")
+            if login_rec.error or role_key not in memory.tokens_by_role:
+                return passed, failed
+
+            profile_rec = await executor.execute_request(sc.id + "_me", sc.name + " (profile)", "GET", me_path, role=role_key, allow_repeat=True)
+            if profile_rec.error:
+                return passed, failed
+            _, is_admin = identity_from(profile_rec.sanitized_response_body, memory.tokens_by_role[role_key])
+
+            chk = validator.validate_privilege_escalation(register, is_admin)
+            profile_rec.validation_results.append(chk)
+            profile_rec.passed = chk.passed
+            for rec in (register, login_rec, profile_rec):
+                executions.append(rec)
+                self.store.save_execution(rec)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Registration privilege escalation check on {sc.path}")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_privesc() -> bool:
+                user2 = f"privesc_{uuid.uuid4().hex[:10]}"
+                p2 = dict(payload, **{username_key: user2})
+                r1 = await executor.execute_request(sc.id + "_rreg", "Repro register", "POST", sc.path, body=p2, role="anonymous", allow_repeat=True)
+                if r1.error or not (200 <= r1.status_code < 300):
+                    return False
+                tok_id = f"auth_probe_privesc_{uuid.uuid4().hex[:8]}"
+                r2 = await executor.execute_request(tok_id, "Repro login", "POST", login_path, body={username_key: user2, password_key: password}, role="anonymous", allow_repeat=True)
+                rk = tok_id.removeprefix("auth_")
+                if r2.error or rk not in memory.tokens_by_role:
+                    return False
+                r3 = await executor.execute_request(sc.id + "_rme", "Repro profile", "GET", me_path, role=rk, allow_repeat=True)
+                if r3.error:
+                    return False
+                _, admin_again = identity_from(r3.sanitized_response_body, memory.tokens_by_role[rk])
+                return admin_again
+
+            await investigator.investigate_failure(profile_rec, chk, repro_fn=_repro_privesc)
+            return passed, failed + 1
+
         if "object_ownership" in sc.validation_checks:
             collection, param = sc.workflow_steps[0]["collection"], sc.workflow_steps[0]["param"]
             token = memory.tokens_by_role.get(sc.role)

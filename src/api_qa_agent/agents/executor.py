@@ -111,8 +111,11 @@ class APIExecutionAgent:
         # Inject auth token if role is authenticated and Authorization not explicitly set
         if role != "anonymous" and "Authorization" not in req_headers and "authorization" not in req_headers:
             token = self.memory.tokens_by_role.get(role) or self.memory.tokens_by_role.get("default")
-            if not token and self.memory.tokens_by_role:
-                token = next(iter(self.memory.tokens_by_role.values()))
+            if not token:
+                # A throwaway account made to probe one specific check is never a stand-in identity.
+                real_roles = {k: v for k, v in self.memory.tokens_by_role.items() if not k.startswith("probe_")}
+                if real_roles:
+                    token = next(iter(real_roles.values()))
             if token:
                 req_headers["Authorization"] = f"Bearer {token}"
 
@@ -174,20 +177,24 @@ class APIExecutionAgent:
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
         # Capture auth tokens cleanly before redaction if this was a login request
-        if (
-            scenario_id.startswith("auth_")
-            and status_code == 200
-            and isinstance(resp_body, dict)
-            and isinstance(resp_body.get("access_token"), str)
-        ):
-            role_key = scenario_id.removeprefix("auth_")
-            raw_token = resp_body["access_token"]
-            self.redactor.register_secret(raw_token)
-            self.memory.tokens_by_role[role_key] = raw_token
-            if "default" not in self.memory.tokens_by_role:
-                self.memory.tokens_by_role["default"] = raw_token
-            if isinstance(resp_body.get("tenant_id"), str):
-                self.memory.tenants_by_role[role_key] = resp_body["tenant_id"]
+        if scenario_id.startswith("auth_") and status_code == 200 and isinstance(resp_body, dict):
+            raw_token = resp_body.get("access_token")
+            if not isinstance(raw_token, str):
+                # Login endpoints name their token field differently across APIs.
+                for alt_key in ("auth_token", "token", "id_token", "jwt"):
+                    if isinstance(resp_body.get(alt_key), str):
+                        raw_token = resp_body[alt_key]
+                        break
+            if isinstance(raw_token, str):
+                role_key = scenario_id.removeprefix("auth_")
+                self.redactor.register_secret(raw_token)
+                self.memory.tokens_by_role[role_key] = raw_token
+                # A throwaway account made to probe one specific check (e.g. privilege escalation)
+                # must never become every later scenario's implicit identity.
+                if "default" not in self.memory.tokens_by_role and not role_key.startswith("probe_"):
+                    self.memory.tokens_by_role["default"] = raw_token
+                if isinstance(resp_body.get("tenant_id"), str):
+                    self.memory.tenants_by_role[role_key] = resp_body["tenant_id"]
 
         # Extract dynamic resource IDs from successful responses
         if 200 <= status_code < 300:
