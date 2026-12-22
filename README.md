@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Playwright%20%2B%20Next.js-3178C6?logo=typescript&logoColor=white)](dashboard/package.json)
 [![Deterministic Verdicts](https://img.shields.io/badge/Verdicts-Deterministic%20Oracles-10B981)](DECISIONS.md)
 
-An autonomous, enterprise-grade **AI API Quality, Security, Migration & Performance Engineering Agent** (`Syed's API Quality & Perf Agent`) that discovers REST APIs, plans risk-based test strategies, executes multi-step authenticated workflows, correlates OpenTelemetry traces, profiles latency with Grafana `k6`, detects OpenAPI breaking changes and runtime parity drift with `oasdiff`, and compiles confirmed findings into zero-AI **Playwright TypeScript** regression suites.
+An autonomous, prototype-stage **AI API Quality, Security, Migration & Performance Engineering Agent** (`Syed's API Quality & Perf Agent`) that discovers REST APIs, plans risk-based test strategies, executes multi-step authenticated workflows, correlates OpenTelemetry traces, profiles latency with Grafana `k6`, detects OpenAPI breaking changes and runtime parity drift with `oasdiff`, and compiles confirmed findings into zero-AI **Playwright TypeScript** regression suites.
 
 > **Engineering Principle:** AI assists with exploratory planning and root-cause analysis; **deterministic code oracles, Schemathesis, Grafana k6, and oasdiff issue every pass/fail verdict.** A `200 OK` response is never assumed to be a passing test.
 
