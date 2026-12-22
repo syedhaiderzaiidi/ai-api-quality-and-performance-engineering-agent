@@ -18,6 +18,7 @@ import httpx
 
 from api_qa_agent.core.models import PerformanceRunResult, PerformanceThreshold
 from api_qa_agent.core.policy import SafetyPolicy
+from api_qa_agent.core.tls import build_ssl_context
 
 PROFILE_CONFIGS: dict[str, dict[str, Any]] = {
     "baseline": {"default_vus": 2, "default_duration": 3},
@@ -308,7 +309,7 @@ class PerformanceEngine:
         start_time = time.monotonic()
         end_time = start_time + duration_seconds
 
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=10.0, verify=build_ssl_context()) as client:
             async def _worker() -> None:
                 nonlocal failed
                 while time.monotonic() < end_time:

@@ -2,21 +2,11 @@
 
 from __future__ import annotations
 
-import ssl
 import time
 import uuid
 from typing import Any
 
 import httpx
-
-
-def _build_ssl_context() -> ssl.SSLContext | bool:
-    try:
-        import truststore
-
-        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    except Exception:
-        return True
 
 from api_qa_agent.core.memory import ExecutionMemory
 from api_qa_agent.core.models import HttpExecutionRecord, RunConfig
@@ -28,6 +18,7 @@ from api_qa_agent.core.policy import (
     SafetyPolicy,
     SecretRedactor,
 )
+from api_qa_agent.core.tls import build_ssl_context
 
 
 class APIExecutionAgent:
@@ -161,7 +152,7 @@ class APIExecutionAgent:
                         timeout=15.0,
                     )
                 else:
-                    async with httpx.AsyncClient(timeout=15.0, verify=_build_ssl_context()) as client:
+                    async with httpx.AsyncClient(timeout=15.0, verify=build_ssl_context()) as client:
                         resp = await client.request(
                             method.upper(),
                             url,
