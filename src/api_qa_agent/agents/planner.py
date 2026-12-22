@@ -173,6 +173,7 @@ class TestPlanningAgent:
         # 2. Authentication & Authorization (OWASP API1 BOLA, API2 Broken Auth, API5 BFLA)
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION, TestingMode.AUTH_AUTHZ):
             scenarios.extend(self._auth_and_authz_scenarios(eligible, roles))
+            scenarios.extend(self._object_ownership_scenarios(eligible, roles))
 
         if mode == TestingMode.AUTH_AUTHZ:
             return scenarios
@@ -295,6 +296,40 @@ class TestPlanningAgent:
                             rationale="Standard customer role must be denied access to privileged dispatch/admin operations.",
                         )
                     )
+        return out
+
+    def _object_ownership_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
+        """Protected `/collection/{id}` routes whose collection can be listed to find another user's object."""
+        low_priv = [r for r in roles if "customer" in r.lower() or "user" in r.lower()]
+        if not low_priv:
+            return []
+        listable = {e.path.rstrip("/") for e in endpoints if e.method == "GET" and "{" not in e.path}
+        out: list[TestScenario] = []
+        for ep in endpoints:
+            match = re.fullmatch(r"([^{}]+)/\{([^}]+)\}", ep.path)
+            # `{shipment_id}` routes are already covered by the tenant isolation scenario.
+            if ep.method != "GET" or not ep.auth_required or not match or match.group(2) == "shipment_id":
+                continue
+            collection, param = match.group(1), match.group(2)
+            if collection not in listable:
+                continue
+            out.append(
+                TestScenario(
+                    id=f"owasp_owner_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
+                    endpoint_id=ep.id,
+                    method="GET",
+                    path=ep.path,
+                    name=f"OWASP API1 cross-user object access: GET {ep.path}",
+                    category="authorization_bola_bfla",
+                    owasp_category="API1:2023 Broken Object Level Authorization",
+                    priority=2,
+                    risk_score=0.97,
+                    role=low_priv[0],
+                    workflow_steps=[{"collection": collection, "param": param}],
+                    validation_checks=["object_ownership"],
+                    rationale="One user must not be able to read an object that belongs to another.",
+                )
+            )
         return out
 
     def _negative_and_boundary_scenarios(
