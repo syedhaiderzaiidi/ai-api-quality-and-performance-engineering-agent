@@ -33,6 +33,17 @@ def _parse_iso(ts: str) -> datetime | None:
 PASSWORD_FIELD_KEYS = {"password", "passwd", "password_hash", "hashed_password"}
 
 
+DB_ERROR_SIGNATURES = (
+    "sqlite3.operationalerror",
+    "sqlalchemy.exc.",
+    "you have an error in your sql syntax",
+    "unterminated quoted string",
+    "unclosed quotation mark",
+    "ora-01756",
+    "pg::syntaxerror",
+)
+
+
 class ValidationAgent:
     """Issues deterministic pass/fail verdicts based on OpenAPI contracts, universal invariants, and OTel traces."""
 
@@ -59,6 +70,32 @@ class ValidationAgent:
             category=category,
             owasp_category=owasp_category,
             severity_hint=Severity.CRITICAL if record.status_code >= 500 else severity,
+        )
+
+    def validate_quote_injection(
+        self, control: HttpExecutionRecord, probe: HttpExecutionRecord, param: str
+    ) -> ValidationCheckResult:
+        """Fail when adding a single quote causes a server or database error that the plain value did not."""
+
+        def db_error(record: HttpExecutionRecord) -> bool:
+            text = str(record.sanitized_response_body).lower()
+            return any(sig in text for sig in DB_ERROR_SIGNATURES)
+
+        leaked = db_error(probe) and not db_error(control)
+        crashed = probe.status_code >= 500 and control.status_code < 500
+        ok = not (leaked or crashed)
+        seen = "a database error message" if leaked else f"HTTP {probe.status_code}"
+        return ValidationCheckResult(
+            check_name="quote_injection",
+            passed=ok,
+            # A bare 5xx shows unsafe input handling; only a database message points firmly at SQL.
+            evidence_strength=EvidenceStrength.STRONG if leaked else EvidenceStrength.MODERATE,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected="A single quote in input is handled without a server or database error",
+            actual=f"HTTP {probe.status_code} with a quote, HTTP {control.status_code} without it",
+            details="" if ok else f"Possible SQL injection: a quote in parameter '{param}' of {probe.method} produced {seen}",
+            category="sql_injection",
+            severity_hint=Severity.CRITICAL if leaked else Severity.HIGH,
         )
 
     def validate_password_exposure(self, record: HttpExecutionRecord) -> ValidationCheckResult | None:

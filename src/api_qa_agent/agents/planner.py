@@ -180,6 +180,7 @@ class TestPlanningAgent:
         # 3. Negative, Boundary, Missing Required Fields, Invalid Types, Invalid Identifiers
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION):
             scenarios.extend(self._negative_and_boundary_scenarios(eligible, memory_ids))
+            scenarios.extend(self._quote_injection_scenarios(eligible))
 
         # 4. Pagination, Sorting, Filtering, and API Version Compatibility
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION):
@@ -400,6 +401,33 @@ class TestPlanningAgent:
                             rationale="Coordinates thousands of km away (negative longitude) must evaluate inside_zone=false.",
                         )
                     )
+        return out
+
+    def _quote_injection_scenarios(self, endpoints: list[EndpointSpec]) -> list[TestScenario]:
+        """One single-quote probe per free-text path or query parameter on read-only routes."""
+        out: list[TestScenario] = []
+        for ep in endpoints:
+            if ep.method != "GET":
+                continue
+            for p in ep.parameters:
+                if p.location not in ("path", "query") or p.schema_def.get("type", "string") != "string":
+                    continue
+                slug = re.sub(r"[^a-z0-9]+", "_", f"{ep.path}_{p.name}".lower()).strip("_")
+                out.append(
+                    TestScenario(
+                        id=f"inj_quote_{slug}",
+                        endpoint_id=ep.id,
+                        method="GET",
+                        path=ep.path,
+                        name=f"Quote handling in {p.location} parameter '{p.name}': GET {ep.path}",
+                        category="sql_injection",
+                        priority=2,
+                        risk_score=0.9,
+                        workflow_steps=[{"param": p.name, "in": p.location}],
+                        validation_checks=["quote_injection"],
+                        rationale="A single quote in user input must not cause a server or database error.",
+                    )
+                )
         return out
 
     def _collection_and_version_scenarios(self, endpoints: list[EndpointSpec]) -> list[TestScenario]:

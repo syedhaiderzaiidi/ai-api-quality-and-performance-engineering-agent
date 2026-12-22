@@ -620,6 +620,46 @@ class AutonomousAPIOrchestrator:
                 await investigator.investigate_failure(rec, chk, repro_fn=_repro_bola)
             return passed, failed
 
+        if "quote_injection" in sc.validation_checks:
+            param, location = sc.workflow_steps[0]["param"], sc.workflow_steps[0]["in"]
+            # Same request twice: a plain value as the control, then that value with a quote appended.
+            value = self._resolve_path(f"{{{param}}}", sc, memory, ep_spec)
+            if location == "query":
+                spec = next((p.schema_def for p in ep_spec.parameters if p.name == param), {}) if ep_spec else {}
+                value = str(memory.get_id(param) or spec.get("example") or spec.get("default") or "test")
+
+            async def _send(suffix: str, scenario_id: str) -> HttpExecutionRecord:
+                url_path, query = sc.path, dict(sc.query_params)
+                if location == "path":
+                    url_path = url_path.replace(f"{{{param}}}", value + suffix)
+                else:
+                    query[param] = value + suffix
+                return await executor.execute_request(
+                    scenario_id, sc.name, "GET", self._resolve_path(url_path, sc, memory, ep_spec),
+                    query_params=query, role=sc.role, allow_repeat=True,
+                )
+
+            control = await _send("", sc.id + "_control")
+            probe = await _send("'", sc.id)
+            if control.error or probe.error:
+                return passed, failed
+            chk = validator.validate_quote_injection(control, probe, param)
+            probe.validation_results.append(chk)
+            probe.passed = chk.passed
+            for rec in (control, probe):
+                executions.append(rec)
+                self.store.save_execution(rec)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Quote probe on {sc.path} ({param})")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_quote() -> bool:
+                again = await _send("'", sc.id + "_repro")
+                return not validator.validate_quote_injection(control, again, param).passed
+
+            await investigator.investigate_failure(probe, chk, repro_fn=_repro_quote)
+            return passed, failed + 1
+
         # Standard single-request scenario execution + deterministic validation suite
         resolved_path = self._resolve_path(sc.path, sc, memory, ep_spec)
         body = sc.body
