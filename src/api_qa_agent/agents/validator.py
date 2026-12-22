@@ -163,6 +163,22 @@ class ValidationAgent:
             severity_hint=Severity.CRITICAL,
         )
 
+    def validate_weak_jwt_secret(self, probe: HttpExecutionRecord, cracked_secret: str | None) -> ValidationCheckResult:
+        """Fail when a forged token, signed with a common default key, is actually accepted."""
+        confirmed = cracked_secret is not None
+        return ValidationCheckResult(
+            check_name="weak_jwt_secret",
+            passed=not confirmed,
+            evidence_strength=EvidenceStrength.STRONG if confirmed else EvidenceStrength.MODERATE,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected="The token's signing key is not one of a short list of common defaults",
+            actual=f"Forged with key {cracked_secret!r}, accepted" if confirmed else "None of the common default keys signed it",
+            details="" if not confirmed else f"{probe.method} {probe.path} accepted a token forged with a guessable key",
+            category="weak_jwt_secret",
+            owasp_category="API2:2023 Broken Authentication",
+            severity_hint=Severity.CRITICAL,
+        )
+
     def validate_quote_injection(
         self, control: HttpExecutionRecord, probe: HttpExecutionRecord, param: str
     ) -> ValidationCheckResult:
