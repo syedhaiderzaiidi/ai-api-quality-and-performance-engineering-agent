@@ -7,6 +7,9 @@ import uuid
 from typing import Any
 
 from api_qa_agent.core.models import EndpointSpec, TestingMode, TestScenario
+from api_qa_agent.core.policy import changes_state_on_get
+
+ADMIN_ONLY_RE = re.compile(r"\b(only\s+admins?|admins?[\s-]only|requires?\s+admin)", re.IGNORECASE)
 
 
 def synthesize_value(prop_name: str, schema: dict[str, Any], memory_ids: dict[str, list[str]] | None = None) -> Any:
@@ -152,6 +155,13 @@ class TestPlanningAgent:
             focused = [e for e in eligible if endpoint_matches_filters(e.path, e.tags, focus_paths)]
             if focused:
                 eligible = focused
+        # Never probe a maintenance GET unless the user named it: it would wipe the data under test.
+        eligible = [
+            e
+            for e in eligible
+            if not (e.method == "GET" and changes_state_on_get(e.path))
+            or (focus_paths and endpoint_matches_filters(e.path, e.tags, focus_paths))
+        ]
 
         # Smoke mode: fast positive health + read probes
         if mode == TestingMode.SMOKE:
@@ -166,6 +176,8 @@ class TestPlanningAgent:
             if mode == TestingMode.AUTH_AUTHZ and not ep.auth_required:
                 continue
             scenarios.append(self._positive_scenario(ep, memory_ids, has_auth=has_auth))
+        if not any("admin" in r.lower() for r in roles):
+            self._allow_admin_refusals(scenarios, eligible)
 
         if mode == TestingMode.CONTRACT:
             return scenarios
@@ -180,7 +192,7 @@ class TestPlanningAgent:
 
         # 3. Negative, Boundary, Missing Required Fields, Invalid Types, Invalid Identifiers
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION):
-            scenarios.extend(self._negative_and_boundary_scenarios(eligible, memory_ids))
+            scenarios.extend(self._negative_and_boundary_scenarios(eligible, memory_ids, has_auth=has_auth))
             scenarios.extend(self._quote_injection_scenarios(eligible))
 
         # 4. Pagination, Sorting, Filtering, and API Version Compatibility
@@ -227,6 +239,13 @@ class TestPlanningAgent:
             validation_checks=checks,
         )
 
+    def _allow_admin_refusals(self, scenarios: list[TestScenario], endpoints: list[EndpointSpec]) -> None:
+        """A caller without the admin role being refused on an admin-only route is correct behaviour."""
+        admin_only = {e.id for e in endpoints if ADMIN_ONLY_RE.search(f"{e.summary} {e.description}")}
+        for sc in scenarios:
+            if sc.endpoint_id in admin_only:
+                sc.expected_statuses = sorted(set(sc.expected_statuses) | {401, 403})
+
     def _auth_and_authz_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
         out: list[TestScenario] = []
         # OWASP API2: Unauthenticated probe on protected endpoints (sample top 3 high-risk protected endpoints)
@@ -256,7 +275,8 @@ class TestPlanningAgent:
             low_role = low_priv_roles[0]
             # BOLA: read/update resource belonging to another tenant (resolved dynamically during execution)
             for ep in protected:
-                if ep.method == "GET" and "{" in ep.path and "auth" not in ep.path.lower():
+                # The check can only fill `{shipment_id}`; other routes use the ownership check.
+                if ep.method == "GET" and "{shipment_id}" in ep.path and "auth" not in ep.path.lower():
                     out.append(
                         TestScenario(
                             id=f"owasp_bola_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
@@ -333,7 +353,7 @@ class TestPlanningAgent:
         return out
 
     def _negative_and_boundary_scenarios(
-        self, endpoints: list[EndpointSpec], memory_ids: dict[str, list[str]] | None
+        self, endpoints: list[EndpointSpec], memory_ids: dict[str, list[str]] | None, has_auth: bool = True
     ) -> list[TestScenario]:
         out: list[TestScenario] = []
         for ep in endpoints:
@@ -355,7 +375,8 @@ class TestPlanningAgent:
                         category="invalid_identifier",
                         priority=3,
                         risk_score=0.5,
-                        expected_statuses=[404],
+                        # Without credentials a protected route refuses before it looks anything up.
+                        expected_statuses=[401, 403, 404] if ep.auth_required and not has_auth else [404],
                         validation_checks=["status"],
                     )
                 )

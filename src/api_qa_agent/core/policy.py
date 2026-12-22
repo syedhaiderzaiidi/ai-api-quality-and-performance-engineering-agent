@@ -210,6 +210,18 @@ class TokenBucketRateLimiter:
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 DESTRUCTIVE_METHODS = {"DELETE"}
 
+_MAINTENANCE_SEGMENT = re.compile(
+    r"(create|reset|re-?seed|seed|init|drop|wipe|purge|truncate|flush|destroy|clear|delete|shutdown|restart|populate)"
+    r"([-_]?(db|database|data|all|cache|tables?))?",
+    re.IGNORECASE,
+)
+
+
+def changes_state_on_get(path: str) -> bool:
+    """True for routes such as `GET /createdb` that rewrite or erase the target's data."""
+    segments = [s for s in path.split("/") if s and "{" not in s]
+    return bool(segments) and _MAINTENANCE_SEGMENT.fullmatch(segments[-1]) is not None
+
 
 class SafetyPolicy:
     """Enforces host allowlist, read-only mode, destructive-request gates, rate limits, and audit trail."""
