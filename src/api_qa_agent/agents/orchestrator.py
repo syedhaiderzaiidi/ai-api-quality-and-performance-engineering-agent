@@ -693,6 +693,11 @@ class AutonomousAPIOrchestrator:
                         )
                     )
 
+        # Universal invariant: applies to every response, whatever the scenario was testing.
+        pw_chk = validator.validate_password_exposure(rec)
+        if pw_chk:
+            checks.append(pw_chk)
+
         rec.validation_results.extend(checks)
         rec.passed = all(c.passed for c in checks) and rec.error is None
         executions.append(rec)
@@ -710,6 +715,8 @@ class AutonomousAPIOrchestrator:
                         sc.id + "_repro", f"Repro: {sc.name}", sc.method, resolved_path,
                         headers=sc.headers, query_params=sc.query_params, body=body, role=sc.role, allow_repeat=True,
                     )
+                    if check_obj.check_name == "password_exposure":
+                        return validator.validate_password_exposure(r2) is not None
                     if check_obj.check_name == "http_status_code":
                         return r2.status_code not in sc.expected_statuses
                     if check_obj.check_name == "response_schema_contract" and ep_spec:

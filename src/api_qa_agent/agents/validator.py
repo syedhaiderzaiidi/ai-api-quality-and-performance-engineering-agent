@@ -30,6 +30,9 @@ def _parse_iso(ts: str) -> datetime | None:
         return None
 
 
+PASSWORD_FIELD_KEYS = {"password", "passwd", "password_hash", "hashed_password"}
+
+
 class ValidationAgent:
     """Issues deterministic pass/fail verdicts based on OpenAPI contracts, universal invariants, and OTel traces."""
 
@@ -56,6 +59,40 @@ class ValidationAgent:
             category=category,
             owasp_category=owasp_category,
             severity_hint=Severity.CRITICAL if record.status_code >= 500 else severity,
+        )
+
+    def validate_password_exposure(self, record: HttpExecutionRecord) -> ValidationCheckResult | None:
+        """Fail when a successful response carries a password or password hash. Values are never reported."""
+        fields: set[str] = set()
+
+        def walk(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    here = f"{path}.{key}" if path else str(key)
+                    if str(key).lower() in PASSWORD_FIELD_KEYS and isinstance(value, str) and value:
+                        fields.add(here)
+                    else:
+                        walk(value, here)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item, f"{path}[]")
+
+        if 200 <= record.status_code < 300:
+            walk(record.sanitized_response_body, "")
+        if not fields:
+            return None
+        names = ", ".join(sorted(fields))
+        return ValidationCheckResult(
+            check_name="password_exposure",
+            passed=False,
+            evidence_strength=EvidenceStrength.STRONG,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected="No password or password hash in any response body",
+            actual=f"Password field(s) returned: {names}",
+            details=f"{record.method} {record.path} returned password field(s): {names}",
+            category="excessive_data_exposure",
+            owasp_category="API3:2023 Broken Object Property Level Authorization",
+            severity_hint=Severity.CRITICAL,
         )
 
     def validate_response_schema(

@@ -38,6 +38,8 @@ SENSITIVE_HEADER_KEYS = {
 SENSITIVE_FIELD_KEYS = {
     "password",
     "passwd",
+    "password_hash",
+    "hashed_password",
     "secret",
     "access_token",
     "refresh_token",
@@ -94,7 +96,8 @@ class SecretRedactor:
         if isinstance(data, dict):
             out: dict[str, Any] = {}
             for k, v in data.items():
-                if str(k).lower() in SENSITIVE_FIELD_KEYS:
+                # Empty values hold nothing to hide, and keeping them lets checks tell them from real ones.
+                if str(k).lower() in SENSITIVE_FIELD_KEYS and v not in (None, ""):
                     out[k] = "[REDACTED]"
                 else:
                     out[k] = self.redact_data(v)
