@@ -10,10 +10,14 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
-from api_qa_agent.agents.customizations import evaluate_custom_assertion, parse_user_instructions
+from api_qa_agent.agents.customizations import (
+    evaluate_custom_assertion,
+    parse_user_instructions,
+)
 from api_qa_agent.agents.discovery import APIDiscoveryAgent
 from api_qa_agent.agents.executor import APIExecutionAgent
 from api_qa_agent.agents.investigator import DefectInvestigationAgent
+from api_qa_agent.agents.ownership import foreign_object, identity_from
 from api_qa_agent.agents.planner import TestPlanningAgent, synthesize_payload
 from api_qa_agent.agents.validator import ValidationAgent
 from api_qa_agent.core.memory import ExecutionMemory
@@ -619,6 +623,48 @@ class AutonomousAPIOrchestrator:
                     return r2.status_code not in (403, 404)
                 await investigator.investigate_failure(rec, chk, repro_fn=_repro_bola)
             return passed, failed
+
+        if "object_ownership" in sc.validation_checks:
+            collection, param = sc.workflow_steps[0]["collection"], sc.workflow_steps[0]["param"]
+            token = memory.tokens_by_role.get(sc.role)
+            if not token:
+                return passed, failed
+
+            async def _get(scenario_id: str, path: str, role: str) -> HttpExecutionRecord:
+                return await executor.execute_request(scenario_id, sc.name, "GET", path, role=role, allow_repeat=True)
+
+            me = next((e.path for e in endpoints if e.method == "GET" and e.path.rstrip("/").endswith("/me")), None)
+            profile = (await _get(sc.id + "_me", me, sc.role)).sanitized_response_body if me else None
+            identity, is_admin = identity_from(profile, token)
+            if is_admin:
+                return passed, failed
+            # List immediately before use, so the object id cannot be stale.
+            listing = await _get(sc.id + "_list", collection, sc.role)
+            target = foreign_object(listing.sanitized_response_body, param, identity)
+            if not target:
+                return passed, failed
+            object_id, owner = target
+            resolved = sc.path.replace(f"{{{param}}}", object_id)
+            anonymous = await _get(sc.id + "_anon", resolved, "anonymous")
+            rec = await _get(sc.id, resolved, sc.role)
+            if anonymous.error or rec.error:
+                return passed, failed
+            chk = validator.validate_object_ownership(anonymous, rec, object_id, owner)
+            rec.validation_results.append(chk)
+            rec.passed = chk.passed
+            for item in (anonymous, rec):
+                executions.append(item)
+                self.store.save_execution(item)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Cross-user check on {resolved}")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_owner() -> bool:
+                again = await _get(sc.id + "_repro", resolved, sc.role)
+                return not validator.validate_object_ownership(anonymous, again, object_id, owner).passed
+
+            await investigator.investigate_failure(rec, chk, repro_fn=_repro_owner)
+            return passed, failed + 1
 
         if "quote_injection" in sc.validation_checks:
             param, location = sc.workflow_steps[0]["param"], sc.workflow_steps[0]["in"]

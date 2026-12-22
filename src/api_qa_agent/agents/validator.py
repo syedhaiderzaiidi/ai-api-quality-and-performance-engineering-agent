@@ -33,6 +33,8 @@ def _parse_iso(ts: str) -> datetime | None:
 PASSWORD_FIELD_KEYS = {"password", "passwd", "password_hash", "hashed_password"}
 
 
+PRIVATE_FIELD_HINTS = ("secret", "private", "password", "token", "ssn", "card", "salary", "address", "phone")
+
 DB_ERROR_SIGNATURES = (
     "sqlite3.operationalerror",
     "sqlalchemy.exc.",
@@ -70,6 +72,31 @@ class ValidationAgent:
             category=category,
             owasp_category=owasp_category,
             severity_hint=Severity.CRITICAL if record.status_code >= 500 else severity,
+        )
+
+    def validate_object_ownership(
+        self, anonymous: HttpExecutionRecord, other_user: HttpExecutionRecord, object_id: str, owner: str
+    ) -> ValidationCheckResult:
+        """Fail when a login-protected object is served to a user who does not own it."""
+        body = other_user.sanitized_response_body
+        served = 200 <= other_user.status_code < 300 and (object_id in str(body) or owner in str(body))
+        protected = anonymous.status_code in (401, 403)
+        ok = not (protected and served)
+        private = isinstance(body, dict) and any(
+            hint in str(key).lower() for key in body for hint in PRIVATE_FIELD_HINTS
+        )
+        return ValidationCheckResult(
+            check_name="object_ownership",
+            passed=ok,
+            evidence_strength=EvidenceStrength.MODERATE,
+            # Some objects are meant to be shared between users; a private-looking field removes most doubt.
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT if private else ExpectationSource.INFERRED,
+            expected="Another user's object is refused with HTTP 403 or 404",
+            actual=f"HTTP {other_user.status_code} for another user's object, HTTP {anonymous.status_code} without login",
+            details="" if ok else f"Possible broken object level authorization on {other_user.method} {other_user.path}",
+            category="authorization_bola_bfla",
+            owasp_category="API1:2023 Broken Object Level Authorization",
+            severity_hint=Severity.CRITICAL if private else Severity.HIGH,
         )
 
     def validate_quote_injection(
