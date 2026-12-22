@@ -36,6 +36,12 @@ PASSWORD_FIELD_KEYS = {"password", "passwd", "password_hash", "hashed_password"}
 
 PRIVATE_FIELD_HINTS = ("secret", "private", "password", "token", "ssn", "card", "salary", "address", "phone")
 
+def _login_failure_text(body: Any) -> str:
+    if isinstance(body, dict):
+        return str(body.get("message") or body.get("error") or body.get("detail") or body)
+    return str(body)[:300]
+
+
 DB_ERROR_SIGNATURES = (
     "sqlite3.operationalerror",
     "sqlalchemy.exc.",
@@ -113,6 +119,31 @@ class ValidationAgent:
             category="privilege_escalation",
             owasp_category="API6:2023 Unrestricted Access to Sensitive Business Flows",
             severity_hint=Severity.CRITICAL,
+        )
+
+    def validate_credential_enumeration(
+        self, wrong_password: HttpExecutionRecord, unknown_user: HttpExecutionRecord
+    ) -> ValidationCheckResult:
+        """Fail when a login failure response reveals whether the username it was given exists."""
+        same_status = wrong_password.status_code == unknown_user.status_code
+        same_body = _login_failure_text(wrong_password.sanitized_response_body) == _login_failure_text(
+            unknown_user.sanitized_response_body
+        )
+        ok = same_status and same_body
+        return ValidationCheckResult(
+            check_name="credential_enumeration",
+            passed=ok,
+            evidence_strength=EvidenceStrength.STRONG,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected="A wrong password and an unknown username produce the same status and message",
+            actual=(
+                f"HTTP {wrong_password.status_code} {_login_failure_text(wrong_password.sanitized_response_body)!r} "
+                f"vs HTTP {unknown_user.status_code} {_login_failure_text(unknown_user.sanitized_response_body)!r}"
+            ),
+            details="" if ok else "Login responses let a caller tell a real username from a made-up one",
+            category="credential_enumeration",
+            owasp_category="API2:2023 Broken Authentication",
+            severity_hint=Severity.MEDIUM,
         )
 
     def validate_quote_injection(
