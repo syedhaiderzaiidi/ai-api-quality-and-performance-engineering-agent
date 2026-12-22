@@ -186,6 +186,7 @@ class TestPlanningAgent:
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION, TestingMode.AUTH_AUTHZ):
             scenarios.extend(self._auth_and_authz_scenarios(eligible, roles))
             scenarios.extend(self._object_ownership_scenarios(eligible, roles))
+            scenarios.extend(self._credential_enumeration_scenarios(eligible, roles))
 
         if mode == TestingMode.AUTH_AUTHZ:
             return scenarios
@@ -317,6 +318,30 @@ class TestPlanningAgent:
                         )
                     )
         return out
+
+    def _credential_enumeration_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
+        """A failed login must not reveal whether the username it was given exists at all."""
+        if not roles:
+            return []
+        login = next((e for e in endpoints if e.method == "POST" and "login" in e.path.lower()), None)
+        if not login:
+            return []
+        return [
+            TestScenario(
+                id="owasp_credential_enum_login",
+                endpoint_id=login.id,
+                method="POST",
+                path=login.path,
+                name=f"OWASP API2 login response does not reveal valid usernames: POST {login.path}",
+                category="credential_enumeration",
+                owasp_category="API2:2023 Broken Authentication",
+                priority=2,
+                risk_score=0.8,
+                role=roles[0],
+                validation_checks=["credential_enumeration"],
+                rationale="A wrong-password response and an unknown-username response must look the same.",
+            )
+        ]
 
     def _object_ownership_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
         """Protected `/collection/{id}` routes whose collection can be listed to find another user's object."""

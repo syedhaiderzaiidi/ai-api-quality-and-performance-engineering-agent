@@ -17,7 +17,7 @@ from api_qa_agent.agents.customizations import (
 from api_qa_agent.agents.discovery import APIDiscoveryAgent
 from api_qa_agent.agents.executor import APIExecutionAgent
 from api_qa_agent.agents.investigator import DefectInvestigationAgent
-from api_qa_agent.agents.ownership import foreign_object, identity_from
+from api_qa_agent.agents.ownership import foreign_object, identity_from, jwt_subject
 from api_qa_agent.agents.planner import TestPlanningAgent, synthesize_payload
 from api_qa_agent.agents.validator import ValidationAgent
 from api_qa_agent.core.memory import ExecutionMemory
@@ -623,6 +623,44 @@ class AutonomousAPIOrchestrator:
                     return r2.status_code not in (403, 404)
                 await investigator.investigate_failure(rec, chk, repro_fn=_repro_bola)
             return passed, failed
+
+        if "credential_enumeration" in sc.validation_checks:
+            valid_username = None
+            for token in memory.tokens_by_role.values():
+                if valid_username := jwt_subject(token):
+                    break
+            if not valid_username:
+                return passed, failed
+            bogus_user = f"no-such-user-{uuid.uuid4().hex[:8]}"
+
+            async def _login(scenario_id: str, username: str) -> HttpExecutionRecord:
+                return await executor.execute_request(
+                    scenario_id, sc.name, "POST", sc.path,
+                    body={"username": username, "password": "definitely-wrong-password"},
+                    role="anonymous", allow_repeat=True,
+                )
+
+            wrong_password = await _login(sc.id + "_known", valid_username)
+            unknown_user = await _login(sc.id + "_unknown", bogus_user)
+            if wrong_password.error or unknown_user.error:
+                return passed, failed
+            chk = validator.validate_credential_enumeration(wrong_password, unknown_user)
+            unknown_user.validation_results.append(chk)
+            unknown_user.passed = chk.passed
+            for rec in (wrong_password, unknown_user):
+                executions.append(rec)
+                self.store.save_execution(rec)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Login enumeration check on {sc.path}")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_enum() -> bool:
+                a = await _login(sc.id + "_rk", valid_username)
+                b = await _login(sc.id + "_ru", bogus_user)
+                return not validator.validate_credential_enumeration(a, b).passed
+
+            await investigator.investigate_failure(unknown_user, chk, repro_fn=_repro_enum)
+            return passed, failed + 1
 
         if "object_ownership" in sc.validation_checks:
             collection, param = sc.workflow_steps[0]["collection"], sc.workflow_steps[0]["param"]
