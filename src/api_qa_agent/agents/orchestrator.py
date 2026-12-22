@@ -159,6 +159,7 @@ class AutonomousAPIOrchestrator:
             self.store.save_endpoints(run_id, endpoints)
             summary.endpoints_discovered = len(endpoints)
             ep_map = {e.id: e for e in endpoints}
+            memory.wanted_keys = {p.name for e in endpoints for p in e.parameters if p.location == "path"}
 
             # Phase B: Authentication across configured roles
             if config.credentials:
@@ -329,10 +330,18 @@ class AutonomousAPIOrchestrator:
         await self._emit(run_id, "run_finished", {"summary": summary.model_dump(mode="json")})
         return summary, all_findings, executions
 
-    def _resolve_path(self, path: str, sc: TestScenario, memory: ExecutionMemory) -> str:
+    def _resolve_path(
+        self, path: str, sc: TestScenario, memory: ExecutionMemory, ep_spec: EndpointSpec | None = None
+    ) -> str:
         resolved = path
+        spec_values: dict[str, Any] = {}
+        for p in ep_spec.parameters if ep_spec else []:
+            if p.location == "path":
+                value = p.schema_def.get("example", p.schema_def.get("default"))
+                if value is not None:
+                    spec_values[p.name] = value
         for param in re.findall(r"\{([^}]+)\}", path):
-            val = sc.path_params.get(param) or memory.get_id(param)
+            val = sc.path_params.get(param) or memory.get_id(param) or spec_values.get(param)
             if not val:
                 if "tracking" in param:
                     val = "SR10000001"
@@ -612,7 +621,7 @@ class AutonomousAPIOrchestrator:
             return passed, failed
 
         # Standard single-request scenario execution + deterministic validation suite
-        resolved_path = self._resolve_path(sc.path, sc, memory)
+        resolved_path = self._resolve_path(sc.path, sc, memory, ep_spec)
         body = sc.body
         if body is None and ep_spec and ep_spec.request_schema and sc.category == "positive":
             body = synthesize_payload(ep_spec.request_schema, memory.extracted_ids)

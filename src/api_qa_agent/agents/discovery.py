@@ -246,6 +246,8 @@ class APIDiscoveryAgent:
                                 resp_schemas[str(status_code)] = resolve_schema(spec, sch)
                         elif isinstance(resp_obj.get("schema"), dict):
                             resp_schemas[str(status_code)] = resolve_schema(spec, resp_obj["schema"])
+                        # Keep bodiless statuses (e.g. 204) so they still count as documented responses.
+                        resp_schemas.setdefault(str(status_code), {})
 
                 op_security = op.get("security")
                 auth_required = auth_header_detected or bool(op_security) or (
