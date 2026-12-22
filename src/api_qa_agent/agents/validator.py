@@ -106,6 +106,21 @@ class ValidationAgent:
             severity_hint=Severity.CRITICAL if private else Severity.HIGH,
         )
 
+    def validate_privilege_escalation(self, register: HttpExecutionRecord, is_admin: bool) -> ValidationCheckResult:
+        """Fail when a self-registered account ends up with admin rights nobody granted it."""
+        return ValidationCheckResult(
+            check_name="privilege_escalation",
+            passed=not is_admin,
+            evidence_strength=EvidenceStrength.STRONG,
+            expectation_source=ExpectationSource.BUSINESS_INVARIANT,
+            expected="A self-registered account has no admin rights",
+            actual="Admin rights granted" if is_admin else "No admin rights granted",
+            details="" if not is_admin else f"POST {register.path} honored an undocumented privilege field at signup",
+            category="privilege_escalation",
+            owasp_category="API6:2023 Unrestricted Access to Sensitive Business Flows",
+            severity_hint=Severity.CRITICAL,
+        )
+
     def validate_credential_enumeration(
         self, wrong_password: HttpExecutionRecord, unknown_user: HttpExecutionRecord
     ) -> ValidationCheckResult:
