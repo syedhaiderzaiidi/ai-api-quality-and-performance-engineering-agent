@@ -695,6 +695,63 @@ class AutonomousAPIOrchestrator:
             await investigator.investigate_failure(profile_rec, chk, repro_fn=_repro_privesc)
             return passed, failed + 1
 
+        if "cross_user_password_change" in sc.validation_checks:
+            other_role, login_path, param = (
+                sc.workflow_steps[0]["other_role"], sc.workflow_steps[0]["login_path"], sc.workflow_steps[0]["path_param"]
+            )
+            token_a, token_b = memory.tokens_by_role.get(sc.role), memory.tokens_by_role.get(other_role)
+            other_identity = jwt_subject(token_b) if token_b else None
+            if not token_a or not other_identity:
+                return passed, failed
+
+            props = (ep_spec.request_schema or {}).get("properties", {}) if ep_spec else {}
+            password_key = next((k for k in props if "pass" in k.lower()), "password")
+            new_password = "Takeover-Test-pw!1"
+            body = synthesize_payload(ep_spec.request_schema, memory.extracted_ids) if ep_spec else {}
+            body[password_key] = new_password
+            resolved = sc.path.replace(f"{{{param}}}", other_identity)
+
+            mutation = await executor.execute_request(sc.id, sc.name, sc.method, resolved, body=body, role=sc.role, allow_repeat=True)
+            if mutation.error:
+                return passed, failed
+            if not (200 <= mutation.status_code < 300):
+                memory.record_outcome(sc.endpoint_id, True, f"Cross-user password change refused on {resolved}")
+                executions.append(mutation)
+                self.store.save_execution(mutation)
+                return passed + 1, failed
+
+            login = next((e for e in endpoints if e.id and e.path == login_path), None)
+            login_props = (login.request_schema or {}).get("properties", {}) if login else {}
+            login_user_key = next((k for k in login_props if "user" in k.lower() and "pass" not in k.lower()), "username")
+            login_pass_key = next((k for k in login_props if "pass" in k.lower()), "password")
+            probe_id = f"auth_probe_takeover_{uuid.uuid4().hex[:8]}"
+            login_rec = await executor.execute_request(
+                probe_id, sc.name + " (confirm takeover)", "POST", login_path,
+                body={login_user_key: other_identity, login_pass_key: new_password}, role="anonymous", allow_repeat=True,
+            )
+            confirmed = not login_rec.error and probe_id.removeprefix("auth_") in memory.tokens_by_role
+
+            chk = validator.validate_cross_user_password_change(mutation, confirmed, other_identity)
+            mutation.validation_results.append(chk)
+            mutation.passed = chk.passed
+            for rec in (mutation, login_rec):
+                executions.append(rec)
+                self.store.save_execution(rec)
+            memory.record_outcome(sc.endpoint_id, chk.passed, f"Cross-user password change check on {resolved}")
+            if chk.passed:
+                return passed + 1, failed
+
+            async def _repro_takeover() -> bool:
+                r1 = await executor.execute_request(sc.id + "_rm", "Repro mutation", sc.method, resolved, body=body, role=sc.role, allow_repeat=True)
+                if r1.error or not (200 <= r1.status_code < 300):
+                    return False
+                pid = f"auth_probe_takeover_{uuid.uuid4().hex[:8]}"
+                r2 = await executor.execute_request(pid, "Repro confirm", "POST", login_path, body={login_user_key: other_identity, login_pass_key: new_password}, role="anonymous", allow_repeat=True)
+                return not r2.error and pid.removeprefix("auth_") in memory.tokens_by_role
+
+            await investigator.investigate_failure(mutation, chk, repro_fn=_repro_takeover)
+            return passed, failed + 1
+
         if "credential_enumeration" in sc.validation_checks:
             valid_username = None
             for token in memory.tokens_by_role.values():

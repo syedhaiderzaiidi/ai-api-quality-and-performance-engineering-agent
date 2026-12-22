@@ -188,6 +188,7 @@ class TestPlanningAgent:
             scenarios.extend(self._object_ownership_scenarios(eligible, roles))
             scenarios.extend(self._privilege_escalation_scenarios(eligible))
             scenarios.extend(self._credential_enumeration_scenarios(eligible, roles))
+            scenarios.extend(self._cross_user_password_change_scenarios(eligible, roles))
 
         if mode == TestingMode.AUTH_AUTHZ:
             return scenarios
@@ -348,6 +349,37 @@ class TestPlanningAgent:
                     workflow_steps=[{"login_path": login.path, "me_path": me_path}],
                     validation_checks=["privilege_escalation"],
                     rationale="A field like 'admin' or 'role' sent at signup must not be honored unless documented.",
+                )
+            )
+        return out
+
+    def _cross_user_password_change_scenarios(self, endpoints: list[EndpointSpec], roles: list[str]) -> list[TestScenario]:
+        """One logged-in user must not be able to set a different user's password."""
+        if len(roles) < 2:
+            return []
+        login = next((e for e in endpoints if e.method == "POST" and "login" in e.path.lower()), None)
+        if not login:
+            return []
+        out: list[TestScenario] = []
+        for ep in endpoints:
+            match = re.fullmatch(r"[^{}]+/\{([^}]+)\}/[^{}]*password[^{}]*", ep.path, re.IGNORECASE)
+            if ep.method not in ("PUT", "PATCH") or not ep.auth_required or not match:
+                continue
+            out.append(
+                TestScenario(
+                    id=f"owasp_takeover_{re.sub(r'[^a-z0-9]+', '_', ep.path.lower()).strip('_')}",
+                    endpoint_id=ep.id,
+                    method=ep.method,
+                    path=ep.path,
+                    name=f"OWASP API1 cross-user password change: {ep.method} {ep.path}",
+                    category="account_takeover",
+                    owasp_category="API1:2023 Broken Object Level Authorization",
+                    priority=1,
+                    risk_score=0.98,
+                    role=roles[0],
+                    workflow_steps=[{"other_role": roles[1], "login_path": login.path, "path_param": match.group(1)}],
+                    validation_checks=["cross_user_password_change"],
+                    rationale="A caller must not be able to set the password of an account that is not their own.",
                 )
             )
         return out
