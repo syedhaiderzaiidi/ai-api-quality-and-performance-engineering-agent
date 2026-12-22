@@ -19,6 +19,7 @@ from api_qa_agent.core.models import (
     ValidationCheckResult,
 )
 from api_qa_agent.core.otel import OTelTraceCorrelator
+from api_qa_agent.core.policy import changes_state_on_get
 
 ISO_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
 
@@ -509,7 +510,12 @@ class ValidationAgent:
             except Exception:
                 continue
             # Run Schemathesis contract check on safe non-destructive read endpoints without unresolved path params
-            if op.method.upper() != "GET" or "{" in op.path or op.path.startswith("/_telemetry"):
+            if (
+                op.method.upper() != "GET"
+                or "{" in op.path
+                or op.path.startswith("/_telemetry")
+                or changes_state_on_get(op.path)
+            ):
                 continue
             try:
                 case = op.Case(headers=headers)
