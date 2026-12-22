@@ -103,7 +103,10 @@ def synthesize_payload(schema: dict[str, Any] | None, memory_ids: dict[str, list
     required = set(schema.get("required", []))
     out: dict[str, Any] = {}
     for key, prop_schema in props.items():
-        if key in required or key in (
+        if isinstance(prop_schema, dict) and prop_schema.get("readOnly"):
+            continue
+        # A schema with no `required` list would otherwise yield `{}`, so send every documented property.
+        if not required or key in required or key in (
             "destination_country",
             "origin_country",
             "service_level",
@@ -186,7 +189,8 @@ class TestPlanningAgent:
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION, TestingMode.WORKFLOW):
             scenarios.extend(self._workflow_and_invariant_scenarios(eligible, ep_by_path, memory_ids))
 
-        scenarios.sort(key=lambda s: (s.priority, -s.risk_score))
+        # Positive checks on `{param}` routes run after their peers, so list responses can supply real IDs.
+        scenarios.sort(key=lambda s: (s.priority, s.category == "positive" and "{" in s.path, -s.risk_score))
         return scenarios
 
     def _positive_scenario(self, ep: EndpointSpec, memory_ids: dict[str, list[str]] | None, has_auth: bool = True) -> TestScenario:

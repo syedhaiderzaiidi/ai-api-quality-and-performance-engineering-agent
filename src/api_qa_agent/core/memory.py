@@ -14,6 +14,7 @@ class ExecutionMemory:
         self.tokens_by_role: dict[str, str] = {}
         self.tenants_by_role: dict[str, str] = {}
         self.extracted_ids: dict[str, list[str]] = {}
+        self.wanted_keys: set[str] = set()  # path parameter names to harvest from any response
         self.seen_signatures: set[str] = set()
         self.duplicate_count: int = 0
         self.tested_endpoints: set[str] = set()
@@ -61,7 +62,25 @@ class ExecutionMemory:
             return None
         return vals[index]
 
+    def _harvest_wanted(self, body: Any, depth: int = 0) -> None:
+        if depth > 4:
+            return
+        if isinstance(body, dict):
+            for key, val in body.items():
+                if key in self.wanted_keys and isinstance(val, str):
+                    self.record_id(key, val)
+                else:
+                    self._harvest_wanted(val, depth + 1)
+        elif isinstance(body, list):
+            for item in body[:5]:
+                self._harvest_wanted(item, depth + 1)
+
     def extract_from_response(self, body: Any) -> None:
+        self._extract_known_ids(body)
+        if self.wanted_keys:
+            self._harvest_wanted(body)
+
+    def _extract_known_ids(self, body: Any) -> None:
         if isinstance(body, dict):
             for key in (
                 "shipment_id",
@@ -79,16 +98,16 @@ class ExecutionMemory:
                     self.record_id(key, val)
             if isinstance(body.get("items"), list):
                 for item in body["items"][:5]:
-                    self.extract_from_response(item)
+                    self._extract_known_ids(item)
             if isinstance(body.get("drivers"), list):
                 for item in body["drivers"][:5]:
-                    self.extract_from_response(item)
+                    self._extract_known_ids(item)
             if isinstance(body.get("routes"), list):
                 for item in body["routes"][:5]:
-                    self.extract_from_response(item)
+                    self._extract_known_ids(item)
         elif isinstance(body, list):
             for item in body[:5]:
-                self.extract_from_response(item)
+                self._extract_known_ids(item)
 
     def record_outcome(self, endpoint_key: str, passed: bool, summary: str) -> None:
         self.tested_endpoints.add(endpoint_key)
