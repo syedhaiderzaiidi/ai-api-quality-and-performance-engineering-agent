@@ -68,6 +68,31 @@ async def test_migration_comparator_detects_oasdiff_breaking_and_runtime_parity(
 
 
 @pytest.mark.asyncio
+async def test_migration_comparator_does_not_flag_the_services_own_version_string() -> None:
+    """A /health-style endpoint that legitimately reports its own version must not look like a parity break."""
+    v1_app = create_app("legacy_v1")
+    v2_app = create_app("v2_migration")
+    c1 = httpx.AsyncClient(transport=httpx.ASGITransport(app=v1_app), base_url="http://127.0.0.1:8212")
+    c2 = httpx.AsyncClient(transport=httpx.ASGITransport(app=v2_app), base_url="http://127.0.0.1:8213")
+    try:
+        policy = SafetyPolicy(allowed_hosts=["127.0.0.1", "localhost"])
+        comp = MigrationParityComparator(policy)
+        res = await comp.compare(
+            run_id="run_mig_health_test",
+            legacy_base_url="http://127.0.0.1:8212",
+            replacement_base_url="http://127.0.0.1:8213",
+            requests_to_compare=[{"method": "GET", "path": "/health"}],
+            legacy_client=c1,
+            replacement_client=c2,
+        )
+        health_item = res.runtime_comparisons[0]
+        assert health_item.payload_match and health_item.status_match
+    finally:
+        await c1.aclose()
+        await c2.aclose()
+
+
+@pytest.mark.asyncio
 async def test_independent_evaluator_achieves_target_detection_and_precision() -> None:
     seeded_app = create_app("seeded")
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=seeded_app), base_url="http://127.0.0.1:8200")

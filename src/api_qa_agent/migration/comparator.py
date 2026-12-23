@@ -111,7 +111,10 @@ class MigrationParityComparator:
 
         excl = set(
             excluded_fields
-            or ["clearance_id", "shipment_id", "tracking_number", "created_at", "updated_at", "timestamp", "request_id", "trace_id"]
+            or [
+                "clearance_id", "shipment_id", "tracking_number", "created_at", "updated_at", "timestamp",
+                "request_id", "trace_id", "api_version",
+            ]
         )
 
         # 1. Fetch OpenAPI specs from both environments
