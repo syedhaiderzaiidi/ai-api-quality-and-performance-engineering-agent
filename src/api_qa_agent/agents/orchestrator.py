@@ -594,6 +594,10 @@ class AutonomousAPIOrchestrator:
             return passed, failed
 
         if "bola_cross_tenant" in sc.validation_checks:
+            if sc.role not in memory.tokens_by_role:
+                # Without this role's own token, the executor would silently substitute
+                # another role's identity, and the check would pass under the wrong account.
+                return passed, failed
             # Locate an object belonging to a different tenant than sc.role
             role_tenant = memory.tenants_by_role.get(sc.role, "")
             target_id = "SHP-1003"
