@@ -36,6 +36,34 @@ PASSWORD_FIELD_KEYS = {"password", "passwd", "password_hash", "hashed_password"}
 
 PRIVATE_FIELD_HINTS = ("secret", "private", "password", "token", "ssn", "card", "salary", "address", "phone")
 
+
+def _token_present(text: str, needle: str) -> bool:
+    """Word-boundary match: a short needle like "1" must not match inside an
+    unrelated longer number or word (e.g. a "21" id, a "100" count, "Allison")."""
+    if not needle or not text:
+        return False
+    pattern = re.compile(r"(?<![0-9A-Za-z])" + re.escape(needle) + r"(?![0-9A-Za-z])")
+    return bool(pattern.search(text))
+
+
+def _body_references(body: Any, needle: str, depth: int = 0) -> bool:
+    """Recursively check whether a parsed response body references needle as a
+    whole token in some leaf value, rather than blindly substring-matching the
+    entire stringified body (which lets a short numeric id falsely "match"
+    an unrelated count, page number, or other field elsewhere in the payload)."""
+    if depth > 12 or not needle:
+        return False
+    if isinstance(body, dict):
+        return any(_body_references(v, needle, depth + 1) for v in body.values())
+    if isinstance(body, list):
+        return any(_body_references(item, needle, depth + 1) for item in body)
+    if isinstance(body, bool) or body is None:
+        return False
+    if isinstance(body, (str, int, float)):
+        return _token_present(str(body), needle)
+    return False
+
+
 def _login_failure_text(body: Any) -> str:
     if isinstance(body, dict):
         return str(body.get("message") or body.get("error") or body.get("detail") or body)
@@ -86,7 +114,9 @@ class ValidationAgent:
     ) -> ValidationCheckResult:
         """Fail when a login-protected object is served to a user who does not own it."""
         body = other_user.sanitized_response_body
-        served = 200 <= other_user.status_code < 300 and (object_id in str(body) or owner in str(body))
+        served = 200 <= other_user.status_code < 300 and (
+            _body_references(body, object_id) or _body_references(body, owner)
+        )
         protected = anonymous.status_code in (401, 403)
         ok = not (protected and served)
         private = isinstance(body, dict) and any(

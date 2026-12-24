@@ -55,6 +55,25 @@ def test_refusals_and_public_objects_are_not_flagged():
     assert _check(_record(200), served).passed
 
 
+def test_short_numeric_id_is_not_matched_against_an_unrelated_longer_number():
+    # Requesting object "1": the response has no field actually equal to 1, only an
+    # unrelated "21" and "100" that happen to contain the digit. A blind substring
+    # match on the whole stringified body would wrongly call this "served".
+    anonymous, other = _record(401), _record(200, {"id": 21, "total": 100, "owner": "carol"})
+
+    check = ValidationAgent().validate_object_ownership(anonymous, other, "1", "bob")
+
+    assert check.passed
+
+
+def test_short_numeric_id_is_matched_when_actually_present():
+    anonymous, other = _record(401), _record(200, {"id": 1, "secret": "[REDACTED]"})
+
+    check = ValidationAgent().validate_object_ownership(anonymous, other, "1", "bob")
+
+    assert not check.passed
+
+
 def test_scenario_needs_a_login_protected_route_with_a_listable_collection():
     def ep(path, auth):
         return EndpointSpec(id=path, method="GET", path=path, auth_required=auth)
