@@ -71,3 +71,27 @@ def foreign_object(listing: Any, param: str, identity: dict[str, str]) -> tuple[
                 return str(object_id), str(owner)
         pending.extend(v for v in node.values() if isinstance(v, dict | list))
     return None
+
+
+def serves_object(body: Any, param: str, object_id: str, owner: str) -> bool:
+    """Whether a response is the requested object, judged only by its id and owner fields."""
+    outermost = True
+    pending = [body]
+    while pending:
+        node = pending.pop(0)
+        if isinstance(node, list):
+            pending.extend(node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        ids = {str(node[k]) for k in (param, "id") if isinstance(node.get(k), str | int)}
+        owners = {str(node[k]) for k in OWNER_KEYS if k != param and isinstance(node.get(k), str | int)}
+        if object_id in ids and owner in owners:
+            return True
+        # Deeper objects are usually related records, whose ids can equal the requested one by chance.
+        if outermost and (ids or owners):
+            if object_id in ids or not ids and owner in owners:
+                return True
+            outermost = False
+        pending.extend(v for v in node.values() if isinstance(v, dict | list))
+    return False

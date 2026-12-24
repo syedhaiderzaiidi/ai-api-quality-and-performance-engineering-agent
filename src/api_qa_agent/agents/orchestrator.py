@@ -872,7 +872,7 @@ class AutonomousAPIOrchestrator:
             rec = await _get(sc.id, resolved, sc.role)
             if anonymous.error or rec.error:
                 return passed, failed
-            chk = validator.validate_object_ownership(anonymous, rec, object_id, owner)
+            chk = validator.validate_object_ownership(anonymous, rec, param, object_id, owner)
             rec.validation_results.append(chk)
             rec.passed = chk.passed
             for item in (anonymous, rec):
@@ -884,7 +884,7 @@ class AutonomousAPIOrchestrator:
 
             async def _repro_owner() -> bool:
                 again = await _get(sc.id + "_repro", resolved, sc.role)
-                return not validator.validate_object_ownership(anonymous, again, object_id, owner).passed
+                return not validator.validate_object_ownership(anonymous, again, param, object_id, owner).passed
 
             await investigator.investigate_failure(rec, chk, repro_fn=_repro_owner)
             return passed, failed + 1
