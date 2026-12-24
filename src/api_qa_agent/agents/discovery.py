@@ -23,6 +23,20 @@ class DiscoveryError(RuntimeError):
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 HIGH_RISK_KEYWORDS = ("auth", "login", "payment", "billing", "invoice", "customs", "delete", "status", "driver", "admin", "pod")
 
+# Common locations real-world APIs serve their OpenAPI/Swagger spec from, tried in
+# order when no explicit openapi_url/openapi_file is given and the bare /openapi.json
+# convention (this project's own benchmark fixture and VAmPI's style) isn't present.
+FALLBACK_SPEC_PATHS = (
+    "/openapi.json",
+    "/openapi.yaml",
+    "/swagger.json",
+    "/v3/api-docs",
+    "/v2/api-docs",
+    "/api-docs",
+    "/api/openapi.json",
+    "/api/swagger.json",
+)
+
 
 def _resolve_ref(doc: dict[str, Any], ref: str, depth: int = 0) -> dict[str, Any]:
     if depth > 10 or not ref.startswith("#/"):
@@ -106,13 +120,16 @@ class APIDiscoveryAgent:
             raw_spec = await self._fetch_spec_url(openapi_url)
             endpoints.extend(self.parse_openapi(raw_spec))
         else:
-            # Attempt standard /openapi.json discovery on authorized base_url
-            candidate = f"{base_url.rstrip('/')}/openapi.json"
-            try:
-                raw_spec = await self._fetch_spec_url(candidate)
-                endpoints.extend(self.parse_openapi(raw_spec))
-            except DiscoveryError:
-                raw_spec = None
+            # No explicit spec location given: try common spec paths in turn on the
+            # authorized base_url, since real-world APIs serve them from many places.
+            for spec_path in FALLBACK_SPEC_PATHS:
+                candidate = f"{base_url.rstrip('/')}{spec_path}"
+                try:
+                    raw_spec = await self._fetch_spec_url(candidate)
+                    endpoints.extend(self.parse_openapi(raw_spec))
+                    break
+                except DiscoveryError:
+                    raw_spec = None
 
         if postman_file:
             endpoints.extend(self.parse_postman_file(postman_file))

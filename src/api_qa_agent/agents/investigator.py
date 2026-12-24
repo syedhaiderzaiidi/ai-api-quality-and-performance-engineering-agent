@@ -24,10 +24,13 @@ from api_qa_agent.providers.deterministic import DeterministicProvider
 
 def _normalize_path_template(path: str) -> str:
     """Normalize concrete resource IDs into canonical path segments for accurate deduplication."""
-    p = re.sub(r"/SHP-[A-Z0-9]+", "/{shipment_id}", path)
-    p = re.sub(r"/SR\d{6,}", "/{tracking_number}", p)
-    p = re.sub(r"/[0-9a-f]{8,}", "/{id}", p)
-    p = re.sub(r"/\d+", "/{id}", p)
+    # Each pattern is anchored to the end of the path segment (a following "/" or
+    # end of string) so a literal segment that merely starts with digits/hex, such
+    # as "/2fa", is never partially replaced into something like "/{id}fa".
+    p = re.sub(r"/SHP-[A-Z0-9]+(?=/|$)", "/{shipment_id}", path)
+    p = re.sub(r"/SR\d{6,}(?=/|$)", "/{tracking_number}", p)
+    p = re.sub(r"/[0-9a-f]{8,}(?=/|$)", "/{id}", p)
+    p = re.sub(r"/\d+(?=/|$)", "/{id}", p)
     return p
 
 
