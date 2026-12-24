@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
 from api_qa_agent.agents.discovery import APIDiscoveryAgent, DiscoveryError
@@ -74,3 +75,28 @@ def test_malformed_openapi_raises_discovery_error(tmp_path: Path) -> None:
     no_paths.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
     with pytest.raises(DiscoveryError):
         agent._load_spec_file(str(no_paths))
+
+
+async def test_discover_falls_back_to_other_common_spec_paths() -> None:
+    """A real API that doesn't serve /openapi.json (e.g. a Spring/Springdoc app at
+    /v3/api-docs) must still be discovered, not silently produce zero endpoints."""
+    spec = {
+        "openapi": "3.0.0",
+        "info": {"title": "Example", "version": "1.0"},
+        "paths": {"/widgets": {"get": {"responses": {"200": {"description": "ok"}}}}},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/api-docs":
+            return httpx.Response(200, json=spec)
+        return httpx.Response(404)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://example.test")
+    agent = APIDiscoveryAgent(http_client=client)
+    try:
+        endpoints, raw_spec = await agent.discover("http://example.test")
+    finally:
+        await client.aclose()
+
+    assert raw_spec is not None
+    assert ("GET", "/widgets") in {(e.method, e.path) for e in endpoints}

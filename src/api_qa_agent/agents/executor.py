@@ -178,13 +178,17 @@ class APIExecutionAgent:
 
         # Capture auth tokens cleanly before redaction if this was a login request
         if scenario_id.startswith("auth_") and status_code == 200 and isinstance(resp_body, dict):
-            raw_token = resp_body.get("access_token")
-            if not isinstance(raw_token, str):
-                # Login endpoints name their token field differently across APIs.
-                for alt_key in ("auth_token", "token", "id_token", "jwt"):
-                    if isinstance(resp_body.get(alt_key), str):
-                        raw_token = resp_body[alt_key]
-                        break
+            # Login endpoints name their token field differently across APIs
+            # (access_token, accessToken, AccessToken, ...): compare case- and
+            # separator-insensitively so camelCase APIs aren't silently missed.
+            normalized_body = {
+                k.lower().replace("_", ""): v for k, v in resp_body.items() if isinstance(k, str)
+            }
+            raw_token = None
+            for alt_key in ("accesstoken", "authtoken", "token", "idtoken", "jwt"):
+                if isinstance(normalized_body.get(alt_key), str):
+                    raw_token = normalized_body[alt_key]
+                    break
             if isinstance(raw_token, str):
                 role_key = scenario_id.removeprefix("auth_")
                 self.redactor.register_secret(raw_token)
