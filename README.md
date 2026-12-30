@@ -5,6 +5,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Playwright%20%2B%20Next.js-3178C6?logo=typescript&logoColor=white)](dashboard/package.json)
 [![Deterministic Verdicts](https://img.shields.io/badge/Verdicts-Deterministic%20Oracles-10B981)](DECISIONS.md)
+[![M8ven Score](https://m8ven.ai/badge/mcp/syedhaiderzaiidi-ai-api-quality-and-performance-engineering-agent-sdyvg3?v=9358d9a440cd8d91864c92ec315d68f5&variant=verified)](https://m8ven.ai/mcp/syedhaiderzaiidi-ai-api-quality-and-performance-engineering-agent-sdyvg3?s=readme)
 
 An autonomous, prototype-stage **AI API Quality, Security, Migration & Performance Engineering Agent** (`Syed's API Quality & Perf Agent`) that discovers REST APIs, plans risk-based test strategies, executes multi-step authenticated workflows, correlates OpenTelemetry traces, profiles latency with Grafana `k6`, detects OpenAPI breaking changes and runtime parity drift with `oasdiff`, and compiles confirmed findings into zero-AI **Playwright TypeScript** regression suites.
 
