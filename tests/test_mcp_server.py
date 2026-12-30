@@ -30,6 +30,15 @@ async def test_mcp_server_registers_all_six_tools() -> None:
 
 
 @pytest.mark.asyncio
+async def test_every_mcp_tool_declares_all_safety_hints() -> None:
+    for tool in await mcp_mod.mcp.list_tools():
+        assert tool.annotations is not None, tool.name
+        hints = tool.annotations.model_dump(by_alias=True)
+        for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+            assert isinstance(hints[hint], bool), f"{tool.name} is missing {hint}"
+
+
+@pytest.mark.asyncio
 async def test_mcp_explore_returns_fresh_run_scoped_dashboard_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     db_file = tmp_path / "mcp_test.db"
     monkeypatch.setattr(mcp_mod, "DEFAULT_DB", str(db_file))

@@ -21,6 +21,8 @@ try:
 except ImportError:  # mcp 1.x fallback
     from mcp.server.fastmcp import FastMCP as _MCPServer  # type: ignore[no-redef]
 
+from mcp.types import ToolAnnotations
+
 from api_qa_agent.agents.orchestrator import AutonomousAPIOrchestrator
 from api_qa_agent.agents.regression_gen import RegressionGenerationAgent
 from api_qa_agent.core.models import (
@@ -89,7 +91,12 @@ def _ensure_dashboard_services() -> dict[str, Any]:
     }
 
 
-@mcp.tool()
+# Sends live requests, including writes unless read_only is set.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+    )
+)
 async def explore_api(
     target_base_url: str,
     mode: str = "exploratory",
@@ -172,7 +179,12 @@ async def explore_api(
     }
 
 
-@mcp.tool()
+# Generates load, and the caller can choose a mutating HTTP method.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+    )
+)
 async def run_performance_test(
     target_base_url: str,
     endpoint: str = "/api/v1/routes",
@@ -214,7 +226,12 @@ async def run_performance_test(
     }
 
 
-@mcp.tool()
+# Replays caller-supplied requests, which may mutate either API.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+    )
+)
 async def compare_api_migration(
     legacy_base_url: str,
     replacement_base_url: str,
@@ -251,7 +268,12 @@ async def compare_api_migration(
     }
 
 
-@mcp.tool()
+# Overwrites generated files in output_dir.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
+    )
+)
 def generate_playwright_regression(run_id: str, output_dir: str = "regression_suite") -> dict[str, Any]:
     """Convert confirmed defects and verified workflows from a run into standalone zero-AI Playwright TypeScript tests."""
     store = RunStore(DEFAULT_DB)
@@ -268,7 +290,12 @@ def generate_playwright_regression(run_id: str, output_dir: str = "regression_su
         store.close()
 
 
-@mcp.tool()
+# Overwrites the file at output_path.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
+    )
+)
 def export_defect_report(run_id: str, fmt: str = "markdown", output_path: str | None = None) -> dict[str, Any]:
     """Export a sanitized defect & quality report (html, pdf, json, csv, markdown, jira) for a run."""
     store = RunStore(DEFAULT_DB)
@@ -300,7 +327,12 @@ def export_defect_report(run_id: str, fmt: str = "markdown", output_path: str | 
         store.close()
 
 
-@mcp.tool()
+# May start local dashboard processes; changes no data.
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+    )
+)
 def get_dashboard_url(
     run_id: str | None = None,
     ensure_running: bool = True,
