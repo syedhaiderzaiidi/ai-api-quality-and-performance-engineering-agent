@@ -192,7 +192,7 @@ class TestPlanningAgent:
             scenarios.extend(self._weak_jwt_secret_scenarios(eligible, roles))
 
         if mode == TestingMode.AUTH_AUTHZ:
-            return scenarios
+            return self._order(scenarios)
 
         # 3. Negative, Boundary, Missing Required Fields, Invalid Types, Invalid Identifiers
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION):
@@ -207,9 +207,25 @@ class TestPlanningAgent:
         if mode in (TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION, TestingMode.WORKFLOW):
             scenarios.extend(self._workflow_and_invariant_scenarios(eligible, ep_by_path, memory_ids))
 
+        return self._order(scenarios)
+
+    @staticmethod
+    def _order(scenarios: list[TestScenario]) -> list[TestScenario]:
+        """Highest priority first, but every kind of check gets one turn before any kind can use up the budget."""
         # Positive checks on `{param}` routes run after their peers, so list responses can supply real IDs.
-        scenarios.sort(key=lambda s: (s.priority, s.category == "positive" and "{" in s.path, -s.risk_score))
-        return scenarios
+        ranked = sorted(scenarios, key=lambda s: (s.priority, s.category == "positive" and "{" in s.path, -s.risk_score))
+        # The list requests that supply IDs stay in front; first turns come straight after them.
+        head = next(
+            (i for i, s in enumerate(ranked) if s.priority > 1 or (s.category == "positive" and "{" in s.path)),
+            len(ranked),
+        )
+        seen = {s.family for s in ranked[:head]} | {"positive"}
+        first_turns: list[TestScenario] = []
+        rest: list[TestScenario] = []
+        for s in ranked[head:]:
+            (rest if s.family in seen else first_turns).append(s)
+            seen.add(s.family)
+        return ranked[:head] + first_turns + rest
 
     def _positive_scenario(self, ep: EndpointSpec, memory_ids: dict[str, list[str]] | None, has_auth: bool = True) -> TestScenario:
         body = synthesize_payload(ep.request_schema, memory_ids) if ep.request_schema else None

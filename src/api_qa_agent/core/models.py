@@ -124,6 +124,12 @@ class TestScenario(BaseModel):
     validation_checks: list[str] = Field(default_factory=list)
     workflow_steps: list[dict[str, Any]] = Field(default_factory=list)
 
+    @property
+    def family(self) -> str:
+        """The kind of check this is: its dedicated check if it has one, otherwise its category."""
+        first = self.validation_checks[0] if self.validation_checks else "status"
+        return self.category if first == "status" else first
+
 
 class ValidationCheckResult(BaseModel):
     check_name: str
@@ -291,6 +297,18 @@ class RunConfig(BaseModel):
     custom_assertions: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class SkippedCheck(BaseModel):
+    """Planned scenarios of one kind that gave no verdict, and why."""
+
+    check: str
+    reason: str
+    skipped: int
+    planned: int
+
+    def describe(self) -> str:
+        return f"{self.check}: {self.skipped} of {self.planned} gave no result ({self.reason})"
+
+
 class RunSummary(BaseModel):
     run_id: str
     status: RunStatus
@@ -316,6 +334,7 @@ class RunSummary(BaseModel):
     estimated_cost_usd: float = 0.0
     regression_tests_generated: int = 0
     error_message: str | None = None
+    skipped_checks: list[SkippedCheck] = Field(default_factory=list)
 
 
 class EvaluationScorecard(BaseModel):

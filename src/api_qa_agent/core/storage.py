@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS runs (
     estimated_cost_usd REAL DEFAULT 0,
     regression_tests_generated INTEGER DEFAULT 0,
     error_message TEXT,
-    config_json TEXT DEFAULT '{}'
+    config_json TEXT DEFAULT '{}',
+    skipped_checks_json TEXT DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS endpoints (
@@ -145,6 +146,9 @@ class RunStore:
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.executescript(SCHEMA_SQL)
+            # Databases created before this column existed.
+            if "skipped_checks_json" not in {r["name"] for r in self._conn.execute("PRAGMA table_info(runs)")}:
+                self._conn.execute("ALTER TABLE runs ADD COLUMN skipped_checks_json TEXT DEFAULT '[]'")
             self._conn.commit()
 
     def close(self) -> None:
@@ -160,8 +164,9 @@ class RunStore:
                     started_at, finished_at, duration_seconds, endpoints_discovered, endpoints_tested,
                     coverage_pct, total_requests, duplicate_requests, passed_checks, failed_checks,
                     pass_rate, confirmed_defects, suspected_defects, tokens_used, estimated_cost_usd,
-                    regression_tests_generated, error_message, config_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    regression_tests_generated, error_message, config_json,
+                    skipped_checks_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
                     status=excluded.status,
                     finished_at=excluded.finished_at,
@@ -179,7 +184,8 @@ class RunStore:
                     tokens_used=excluded.tokens_used,
                     estimated_cost_usd=excluded.estimated_cost_usd,
                     regression_tests_generated=excluded.regression_tests_generated,
-                    error_message=excluded.error_message
+                    error_message=excluded.error_message,
+                    skipped_checks_json=excluded.skipped_checks_json
                 """,
                 (
                     summary.run_id,
@@ -207,30 +213,31 @@ class RunStore:
                     summary.regression_tests_generated,
                     summary.error_message,
                     json.dumps(config_dict or {}),
+                    json.dumps([s.model_dump() for s in summary.skipped_checks]),
                 ),
             )
             self._conn.commit()
+
+    @staticmethod
+    def _run_from_row(row: sqlite3.Row) -> RunSummary:
+        d = dict(row)
+        d.pop("config_json", None)
+        d["skipped_checks"] = json.loads(d.pop("skipped_checks_json", None) or "[]")
+        return RunSummary(**d)
 
     def get_run(self, run_id: str) -> RunSummary | None:
         with self._lock:
             row = self._conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
         if not row:
             return None
-        d = dict(row)
-        d.pop("config_json", None)
-        return RunSummary(**d)
+        return self._run_from_row(row)
 
     def list_runs(self, limit: int = 50) -> list[RunSummary]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM runs ORDER BY started_at DESC LIMIT ?", (limit,)
             ).fetchall()
-        out: list[RunSummary] = []
-        for r in rows:
-            d = dict(r)
-            d.pop("config_json", None)
-            out.append(RunSummary(**d))
-        return out
+        return [self._run_from_row(r) for r in rows]
 
     def save_endpoints(self, run_id: str, endpoints: list[EndpointSpec]) -> None:
         with self._lock:

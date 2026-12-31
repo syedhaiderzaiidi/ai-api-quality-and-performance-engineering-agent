@@ -25,6 +25,7 @@ export interface RunSummary {
   estimated_cost_usd: number;
   regression_tests_generated: number;
   error_message?: string | null;
+  skipped_checks?: { check: string; reason: string; skipped: number; planned: number }[];
 }
 
 export interface OverviewData {

@@ -164,6 +164,7 @@ async def explore_api(
             "duration_seconds": summary.duration_seconds,
             "estimated_cost_usd": summary.estimated_cost_usd,
         },
+        "skipped_checks": [s.describe() for s in summary.skipped_checks],
         "top_defects": [
             {
                 "defect_id": f.defect_id,
