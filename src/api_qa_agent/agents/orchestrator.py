@@ -6,6 +6,7 @@ import asyncio
 import re
 import time
 import uuid
+from collections import Counter
 from typing import Any, Awaitable, Callable
 
 import httpx
@@ -37,6 +38,7 @@ from api_qa_agent.core.models import (
     RunStatus,
     RunSummary,
     Severity,
+    SkippedCheck,
     TestingMode,
     TestScenario,
     ValidationCheckResult,
@@ -152,6 +154,9 @@ class AutonomousAPIOrchestrator:
 
         executions: list[HttpExecutionRecord] = []
         endpoints: list[EndpointSpec] = []
+        scenarios: list[TestScenario] = []
+        no_verdict: dict[int, str] = {}  # scenario position -> why it has no result
+        contract_sweep_pending = False
         passed_checks = 0
         failed_checks = 0
 
@@ -236,7 +241,16 @@ class AutonomousAPIOrchestrator:
             # Phase D: Execute & Validate Scenarios
             await self._emit(run_id, "phase", {"phase": "execution", "message": f"Executing {len(scenarios)} prioritized scenarios"})
 
-            for sc in scenarios:
+            # Everything counts as not reached until it has run, so an early stop cannot hide a skipped check.
+            no_verdict = dict.fromkeys(range(len(scenarios)), "not reached before the run ended")
+            contract_sweep_pending = (
+                config.run_schemathesis
+                and raw_spec is not None
+                and self._http_client is None
+                and config.mode in (TestingMode.CONTRACT, TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION)
+            )
+
+            for position, sc in enumerate(scenarios):
                 cancel.check()
                 ep_spec = ep_map.get(sc.endpoint_id)
                 await self._emit(
@@ -266,19 +280,19 @@ class AutonomousAPIOrchestrator:
                     )
                     passed_checks += p_inc
                     failed_checks += f_inc
+                    if p_inc or f_inc:
+                        del no_verdict[position]
+                    else:
+                        no_verdict[position] = "ran but could not reach a verdict"
                 except PolicyViolationError as pv:
+                    no_verdict[position] = "blocked by the safety policy"
                     self.store.log_audit(run_id, "scenario_blocked", "blocked", {"scenario": sc.id, "reason": str(pv)})
                     await self._emit(run_id, "policy_blocked", {"scenario_id": sc.id, "reason": str(pv)})
                 except (BudgetExceededError, EmergencyStopError):
                     raise
 
             # Phase E: Optional Schemathesis Contract Sweep (when live HTTP URL & enabled)
-            if (
-                config.run_schemathesis
-                and raw_spec is not None
-                and self._http_client is None
-                and config.mode in (TestingMode.CONTRACT, TestingMode.EXPLORATORY, TestingMode.FULL_REGRESSION)
-            ):
+            if contract_sweep_pending:
                 await self._emit(run_id, "phase", {"phase": "schemathesis", "message": "Running Schemathesis OpenAPI contract checks"})
                 default_tok = memory.tokens_by_role.get("default")
                 st_results = validator.run_schemathesis_contract_checks(
@@ -286,6 +300,7 @@ class AutonomousAPIOrchestrator:
                     base_url=config.target_base_url,
                     auth_token=default_tok,
                 )
+                contract_sweep_pending = False
                 for st in st_results:
                     if st.get("passed"):
                         passed_checks += 1
@@ -328,6 +343,15 @@ class AutonomousAPIOrchestrator:
         summary.suspected_defects = sum(1 for f in all_findings if f.classification == Classification.SUSPECTED)
         summary.tokens_used = budget.tokens_used
         summary.estimated_cost_usd = round(budget.settled_cost_usd, 6)
+        planned = Counter(sc.family for sc in scenarios)
+        summary.skipped_checks = [
+            SkippedCheck(check=check, reason=reason, skipped=count, planned=planned[check])
+            for (check, reason), count in Counter((scenarios[i].family, why) for i, why in no_verdict.items()).items()
+        ]
+        if contract_sweep_pending:
+            summary.skipped_checks.append(
+                SkippedCheck(check="schemathesis_contract", reason="not reached before the run ended", skipped=1, planned=1)
+            )
 
         self.store.save_run(summary)
         self.store.log_audit(
@@ -814,6 +838,12 @@ class AutonomousAPIOrchestrator:
             for token in memory.tokens_by_role.values():
                 if valid_username := jwt_subject(token):
                     break
+            # Not every API names the user in the token; one that logged in is known to exist.
+            if not valid_username:
+                valid_username = next(
+                    (c["username"] for r, c in config.credentials.items() if r in memory.tokens_by_role and c.get("username")),
+                    None,
+                )
             if not valid_username:
                 return passed, failed
             bogus_user = f"no-such-user-{uuid.uuid4().hex[:8]}"

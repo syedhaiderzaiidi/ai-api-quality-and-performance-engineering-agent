@@ -159,9 +159,10 @@ class ReportExporter:
             f"| Execution Time | {summary.duration_seconds}s |",
             f"| Estimated AI Cost | \\${summary.estimated_cost_usd:.4f} ({summary.tokens_used} tokens) |",
             "",
-            "## Defect Findings",
-            "",
         ]
+        if summary.skipped_checks:
+            lines.extend(["## Checks Without a Result", "", *(f"- {s.describe()}" for s in summary.skipped_checks), ""])
+        lines.extend(["## Defect Findings", ""])
         if not sanitized:
             lines.append("_No defects detected in this run._")
         for d in sanitized:
@@ -250,6 +251,9 @@ class ReportExporter:
             </div>
             """)
 
+        skipped_li = "".join(f"<li>{html.escape(s.describe())}</li>" for s in summary.skipped_checks)
+        skipped_html = f'<h2>Checks Without a Result</h2><div class="card"><ul>{skipped_li}</ul></div>' if skipped_li else ""
+
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -285,6 +289,7 @@ class ReportExporter:
     <div class="kpi"><div class="lbl">Check Pass Rate</div><div class="val">{summary.pass_rate}%</div></div>
     <div class="kpi"><div class="lbl">Execution / AI Cost</div><div class="val">{summary.duration_seconds}s / ${summary.estimated_cost_usd:.4f}</div></div>
   </div>
+  {skipped_html}
   <h2>Defect Findings ({len(sanitized)})</h2>
   {"".join(cards_html) or "<p>No defects reported.</p>"}
 </div>
@@ -338,7 +343,11 @@ class ReportExporter:
                 ("PADDING", (0, 0), (-1, -1), 6),
             ])
         )
-        story.extend([kpi_table, Spacer(1, 14), Paragraph(f"Confirmed & Suspected Defects ({len(defects)})", h2_style)])
+        story.extend([kpi_table, Spacer(1, 14)])
+        if summary.skipped_checks:
+            story.append(Paragraph("Checks Without a Result", h2_style))
+            story.extend(Paragraph(html.escape(s.describe()), body_style) for s in summary.skipped_checks)
+        story.extend([Paragraph(f"Confirmed & Suspected Defects ({len(defects)})", h2_style)])
 
         for d in self._sanitize_defects(defects):
             story.append(

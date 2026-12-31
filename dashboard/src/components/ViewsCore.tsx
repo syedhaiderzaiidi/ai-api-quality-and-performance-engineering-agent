@@ -137,6 +137,19 @@ export function OverviewView({
         />
       </div>
 
+      {(activeRun?.skipped_checks?.length ?? 0) > 0 && (
+        <div className="bg-[#111827] border border-amber-700/50 rounded-xl p-5">
+          <h3 className="text-sm font-semibold text-amber-300 mb-2">Checks Without a Result</h3>
+          <ul className="text-xs text-slate-300 space-y-1">
+            {activeRun?.skipped_checks?.map((s) => (
+              <li key={`${s.check}-${s.reason}`}>
+                {s.check.replaceAll("_", " ")}: {s.skipped} of {s.planned} ({s.reason})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-[#111827] border border-slate-800 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
